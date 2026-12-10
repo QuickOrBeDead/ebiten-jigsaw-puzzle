@@ -130,7 +130,7 @@ func (d *startGameDialog) Draw(screen *ebiten.Image) {
 	vector.FillRect(screen, 0, 0, common.ScreenWidth, common.ScreenHeight, color.RGBA{45, 36, 30, 140}, true)
 
 	common.DrawRoundedShadow(screen, d.panelX, d.panelY, d.panelW, d.panelH, 16, common.ShadowColorDark, 0, 8)
-	common.DrawRoundedPanel(screen, d.panelX, d.panelY, d.panelW, d.panelH, 16, common.SurfaceColor, true, common.BorderColor)
+	common.DrawRoundedPanel(screen, d.panelX, d.panelY, d.panelW, d.panelH, 16, common.SurfaceColor, 1.5, common.BorderColor, false)
 
 	d.text.SetColor(common.TitleColor)
 	d.text.SetSize(24)

@@ -91,7 +91,7 @@ func (s *SettingsScene) Draw(screen *ebiten.Image, context *common.SceneContext)
 	cardX := (float32(common.ScreenWidth) - cardW) / 2
 	cardY := float32(150)
 	common.DrawRoundedShadow(screen, cardX, cardY, cardW, cardH, 16, common.ShadowColorDark, 0, 5)
-	common.DrawRoundedPanel(screen, cardX, cardY, cardW, cardH, 16, common.SurfaceColor, true, common.BorderColor)
+	common.DrawRoundedPanel(screen, cardX, cardY, cardW, cardH, 16, common.SurfaceColor, 1.5, common.BorderColor, false)
 
 	sliderX := int(cardX + 55)
 

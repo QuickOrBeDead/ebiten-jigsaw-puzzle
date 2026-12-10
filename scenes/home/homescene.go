@@ -95,7 +95,7 @@ func drawBackground(text *common.TextRenderer) *ebiten.Image {
 	cardY := (float32(common.ScreenHeight) - cardH) / 2
 
 	common.DrawRoundedShadow(background, cardX, cardY, cardW, cardH, 18, common.ShadowColorDark, 0, 6)
-	common.DrawRoundedPanel(background, cardX, cardY, cardW, cardH, 18, common.SurfaceColor, true, common.BorderColor)
+	common.DrawRoundedPanel(background, cardX, cardY, cardW, cardH, 18, common.SurfaceColor, 1.5, common.BorderColor, false)
 
 	text.SetColor(common.TitleColor)
 	text.SetSize(42)

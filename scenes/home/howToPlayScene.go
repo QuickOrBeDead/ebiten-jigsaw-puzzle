@@ -50,7 +50,7 @@ func (s *HowToPlayScene) Draw(screen *ebiten.Image, context *common.SceneContext
 	cardX := (float32(common.ScreenWidth) - cardW) / 2
 	cardY := float32(120)
 	common.DrawRoundedShadow(screen, cardX, cardY, cardW, cardH, 16, common.ShadowColorDark, 0, 5)
-	common.DrawRoundedPanel(screen, cardX, cardY, cardW, cardH, 16, common.SurfaceColor, true, common.BorderColor)
+	common.DrawRoundedPanel(screen, cardX, cardY, cardW, cardH, 16, common.SurfaceColor, 1.5, common.BorderColor, false)
 
 	lines := []string{
 		"1. Click \"Play\" on the main menu to browse puzzle images.",

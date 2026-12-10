@@ -60,12 +60,17 @@ func RoundedRectPath(x, y, w, h, r float32) *vector.Path {
 	return p
 }
 
-// DrawRoundedPanel draws a rounded rectangle panel with optional border.
-func DrawRoundedPanel(screen *ebiten.Image, x, y, w, h, r float32, bgColor color.Color, hasBorder bool, borderColor color.Color) {
+// DrawRoundedPanel draws a rounded rectangle panel with optional border and subtle shadow.
+func DrawRoundedPanel(screen *ebiten.Image, x, y, w, h, r float32, bgColor color.Color, borderWidth float32, borderColor color.Color, hasShadow bool) {
+	if hasShadow {
+		DrawRoundedShadow(screen, x, y, w, h, r, ShadowColor, 0, 3)
+	}
 	path := RoundedRectPath(x, y, w, h, r)
-	FillPathWithColor(screen, path, 0, 0, getRGBA(bgColor), true)
-	if hasBorder && borderColor != nil {
-		StrokePathWithColor(screen, path, 0, 0, 1.5, getRGBA(borderColor), true)
+	if bgColor != nil {
+		FillPathWithColor(screen, path, 0, 0, getRGBA(bgColor), true)
+	}
+	if borderWidth > 0 && borderColor != nil {
+		StrokePathWithColor(screen, path, 0, 0, borderWidth, getRGBA(borderColor), true)
 	}
 }
 
@@ -83,6 +88,38 @@ func DrawRoundedShadow(screen *ebiten.Image, x, y, w, h, r float32, shadowColor 
 		off := float32(i + 1)
 		path := RoundedRectPath(x+offsetX+off*0.5, y+offsetY+off, w, h, r)
 		FillPathWithColor(screen, path, 0, 0, c, true)
+	}
+}
+
+// StarPath builds a 5-pointed star vector path centered at (cx, cy).
+func StarPath(cx, cy, outerR, innerR float32) *vector.Path {
+	p := &vector.Path{}
+	for i := 0; i < 10; i++ {
+		r := outerR
+		if i%2 == 1 {
+			r = innerR
+		}
+		angle := -math.Pi/2 + float64(i)*math.Pi/5
+		x := cx + r*float32(math.Cos(angle))
+		y := cy + r*float32(math.Sin(angle))
+		if i == 0 {
+			p.MoveTo(x, y)
+		} else {
+			p.LineTo(x, y)
+		}
+	}
+	p.Close()
+	return p
+}
+
+// DrawStar draws a 5-pointed star with optional fill and border.
+func DrawStar(screen *ebiten.Image, cx, cy, outerR, innerR float32, fillColor color.Color, borderWidth float32, borderColor color.Color) {
+	path := StarPath(cx, cy, outerR, innerR)
+	if fillColor != nil {
+		FillPathWithColor(screen, path, 0, 0, getRGBA(fillColor), true)
+	}
+	if borderWidth > 0 && borderColor != nil {
+		StrokePathWithColor(screen, path, 0, 0, borderWidth, getRGBA(borderColor), true)
 	}
 }
 

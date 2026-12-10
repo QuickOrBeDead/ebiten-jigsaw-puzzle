@@ -87,11 +87,10 @@ func (p *PreviewImage) Draw(screen *ebiten.Image) {
 	scaledW := float32(float64(bounds.Dx()) * p.Scale)
 	scaledH := float32(float64(bounds.Dy()) * p.Scale)
 
-	DrawRoundedShadow(screen, float32(p.X)-6, float32(p.Y)-6, scaledW+12, scaledH+12, 10, ShadowColor, 0, 3)
 	DrawRoundedPanel(screen,
 		float32(p.X)-6, float32(p.Y)-6,
 		scaledW+12, scaledH+12, 10,
-		p.BGColor, true, p.BorderColor)
+		p.BGColor, 1.5, p.BorderColor, true)
 
 	geoM := ebiten.GeoM{}
 	geoM.Scale(p.Scale, p.Scale)
