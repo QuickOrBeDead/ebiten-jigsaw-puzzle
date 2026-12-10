@@ -45,10 +45,14 @@ func CreateImageAlpha(img *ebiten.Image) *image.Alpha {
 }
 
 func FillPathWithColor(screen *ebiten.Image, path *vector.Path, x, y float32, c color.Color, antiAlias bool) {
-	var newPath vector.Path
-	op := &vector.AddPathOptions{}
-	op.GeoM.Translate(float64(x), float64(y))
-	newPath.AddPath(path, op)
+	newPath := path
+	if x != 0 || y != 0 {
+		var translated vector.Path
+		var op vector.AddPathOptions
+		op.GeoM.Translate(float64(x), float64(y))
+		translated.AddPath(path, &op)
+		newPath = &translated
+	}
 
 	fillOpts := &vector.FillOptions{
 		FillRule: vector.FillRuleEvenOdd,
@@ -56,7 +60,7 @@ func FillPathWithColor(screen *ebiten.Image, path *vector.Path, x, y float32, c 
 	drawOpts := &vector.DrawPathOptions{}
 	drawOpts.AntiAlias = antiAlias
 	drawOpts.ColorScale.ScaleWithColor(c)
-	vector.FillPath(screen, &newPath, fillOpts, drawOpts)
+	vector.FillPath(screen, newPath, fillOpts, drawOpts)
 }
 
 func StrokePathWithColor(screen *ebiten.Image, path *vector.Path, x, y, strokeWidth float32, c color.Color, antiAlias bool) {

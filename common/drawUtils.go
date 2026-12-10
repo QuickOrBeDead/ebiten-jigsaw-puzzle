@@ -29,7 +29,86 @@ func DrawShadowForPath(screen *ebiten.Image, x, y float64, path *vector.Path) {
 	}
 }
 
-// DrawPanel draws a rounded rectangle panel with optional border
+// RoundedRectPath builds a rounded rectangle vector path.
+func RoundedRectPath(x, y, w, h, r float32) *vector.Path {
+	if r <= 0 {
+		p := &vector.Path{}
+		p.MoveTo(x, y)
+		p.LineTo(x+w, y)
+		p.LineTo(x+w, y+h)
+		p.LineTo(x, y+h)
+		p.Close()
+		return p
+	}
+	if r > w/2 {
+		r = w / 2
+	}
+	if r > h/2 {
+		r = h / 2
+	}
+	p := &vector.Path{}
+	p.MoveTo(x+r, y)
+	p.LineTo(x+w-r, y)
+	p.ArcTo(x+w, y, x+w, y+r, r)
+	p.LineTo(x+w, y+h-r)
+	p.ArcTo(x+w, y+h, x+w-r, y+h, r)
+	p.LineTo(x+r, y+h)
+	p.ArcTo(x, y+h, x, y+h-r, r)
+	p.LineTo(x, y+r)
+	p.ArcTo(x, y, x+r, y, r)
+	p.Close()
+	return p
+}
+
+// DrawRoundedPanel draws a rounded rectangle panel with optional border.
+func DrawRoundedPanel(screen *ebiten.Image, x, y, w, h, r float32, bgColor color.Color, hasBorder bool, borderColor color.Color) {
+	path := RoundedRectPath(x, y, w, h, r)
+	FillPathWithColor(screen, path, 0, 0, getRGBA(bgColor), true)
+	if hasBorder && borderColor != nil {
+		StrokePathWithColor(screen, path, 0, 0, 1.5, getRGBA(borderColor), true)
+	}
+}
+
+// DrawRoundedShadow draws a soft warm shadow behind a rounded rectangle.
+func DrawRoundedShadow(screen *ebiten.Image, x, y, w, h, r float32, shadowColor color.Color, offsetX, offsetY float32) {
+	shadow := getRGBA(shadowColor)
+	for i := 0; i < 3; i++ {
+		factor := 1.0 - float32(i)/3.0
+		c := color.RGBA{
+			R: uint8(float32(shadow.R) * factor),
+			G: uint8(float32(shadow.G) * factor),
+			B: uint8(float32(shadow.B) * factor),
+			A: uint8(float32(shadow.A) * factor),
+		}
+		off := float32(i + 1)
+		path := RoundedRectPath(x+offsetX+off*0.5, y+offsetY+off, w, h, r)
+		FillPathWithColor(screen, path, 0, 0, c, true)
+	}
+}
+
+// DrawLinenBackground fills the screen with the warm linen tabletop color and subtle woven lines.
+func DrawLinenBackground(target *ebiten.Image) {
+	target.Fill(BackgroundColor)
+	w := float32(target.Bounds().Dx())
+	h := float32(target.Bounds().Dy())
+	lineColor := color.RGBA{R: 120, G: 95, B: 70, A: 10}
+	const step float32 = 24
+	for x := step; x < w; x += step {
+		vector.FillRect(target, x, 0, 1, h, lineColor, false)
+	}
+	for y := step; y < h; y += step {
+		vector.FillRect(target, 0, y, w, 1, lineColor, false)
+	}
+}
+
+// DrawSceneHeader draws a clean, flat oak header bar with a subtle bottom border.
+func DrawSceneHeader(target *ebiten.Image, height float32) {
+	w := float32(target.Bounds().Dx())
+	vector.FillRect(target, 0, 0, w, height, HeaderColor, false)
+	vector.FillRect(target, 0, height-1, w, 1, BorderColor, false)
+}
+
+// DrawPanel draws a rectangle panel with optional border
 func DrawPanel(screen *ebiten.Image, x, y, w, h float32, bgColor color.Color, hasBorder bool, borderColor color.Color) {
 	vector.FillRect(screen, x, y, w, h, bgColor, true)
 	if hasBorder && borderColor != nil {
@@ -73,10 +152,15 @@ func DrawProgressBar(screen *ebiten.Image, x, y, w, h float32, progress float32,
 func DrawSoftShadow(screen *ebiten.Image, x, y, w, h float32, shadowColor color.Color, offsetX, offsetY float32) {
 	shadow := getRGBA(shadowColor)
 	for i := 0; i < 4; i++ {
-		alpha := uint8(float32(shadow.A) * (1.0 - float32(i)/4.0))
-		color := color.RGBA{R: shadow.R, G: shadow.G, B: shadow.B, A: alpha}
+		factor := 1.0 - float32(i)/4.0
+		c := color.RGBA{
+			R: uint8(float32(shadow.R) * factor),
+			G: uint8(float32(shadow.G) * factor),
+			B: uint8(float32(shadow.B) * factor),
+			A: uint8(float32(shadow.A) * factor),
+		}
 		offset := float32(i + 1)
-		vector.FillRect(screen, x+offsetX+offset, y+offsetY+offset, w, h, color, true)
+		vector.FillRect(screen, x+offsetX+offset, y+offsetY+offset, w, h, c, true)
 	}
 }
 
