@@ -2,14 +2,12 @@ package game
 
 import (
 	"fmt"
-	"image/color"
 	"time"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/puzzle"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 )
 
@@ -30,6 +28,7 @@ type GameScene struct {
 	showImage         bool
 	previewImage      *common.PreviewImage
 
+	boardBg         *ebiten.Image
 	frameCache      *ebiten.Image
 	frameCacheValid bool
 
@@ -54,6 +53,9 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 		common.ButtonOption.WithFontSize(18),
 	}
 
+	boardBg := ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
+	common.DrawLinenBackground(boardBg)
+
 	s := &GameScene{
 		gameImage:         gameImage,
 		text:              text,
@@ -63,6 +65,7 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 		startTime:         time.Now().Unix(),
 		endTime:           0,
 		lastInputTime:     time.Now(),
+		boardBg:           boardBg,
 		frameCache:        ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
 		moves:             0,
 		showGhost:         false,
@@ -71,26 +74,26 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 		headerButtons: []*common.Button{
 			common.NewButton(
 				common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				1025, 12, "Restart",
+				float32(common.ScreenWidth)-236, 18, "Restart",
 				buttonOptions...,
 			),
 			common.NewButton(
 				common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				1150, 12, "Home",
+				float32(common.ScreenWidth)-124, 18, "Home",
 				buttonOptions...,
 			),
 		},
 		footerButtons: []*common.Button{
 			common.NewButton(
 				common.ButtonTypeToggle, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				20, 0, "Image",
+				24, 0, "Image",
 				append(buttonOptions,
 					common.ButtonOption.WithFontSize(16),
 				)...,
 			),
 			common.NewButton(
 				common.ButtonTypeToggle, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				140, 0, "Ghost",
+				136, 0, "Ghost",
 				append(buttonOptions,
 					common.ButtonOption.WithFontSize(16),
 				)...,
@@ -107,13 +110,13 @@ func (g *GameScene) Init() {
 
 	previewImage := common.NewPreviewImage(
 		image,
-		margin,
+		18,
 		0,
 		0.5,
-		common.PreviewImageOption.WithBGColor(color.Black),
-		common.PreviewImageOption.WithBorderColor(common.PrimaryColor))
+		common.PreviewImageOption.WithBGColor(common.SurfaceColor),
+		common.PreviewImageOption.WithBorderColor(common.BorderColor))
 
-	previewImage.Y = float64(common.ScreenHeight) - float64(previewImage.ScaledH) - float64(footerHeight) - margin
+	previewImage.Y = float64(common.ScreenHeight) - float64(previewImage.ScaledH) - 78 - margin
 
 	pp := puzzle.NewPuzzlePicture(image)
 	g.puzzleImage = pp.Image
@@ -239,12 +242,21 @@ func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 }
 
 func (g *GameScene) renderFrame(dst *ebiten.Image) {
-	dst.Fill(common.BackgroundColor)
+	dst.DrawImage(g.boardBg, nil)
+
+	// Subtle tabletop mat framing the target puzzle area
+	if g.puzzleImage != nil {
+		pw := float32(g.puzzleImage.Bounds().Dx())
+		ph := float32(g.puzzleImage.Bounds().Dy())
+		px := (float32(common.ScreenWidth) - pw) / 2
+		py := (float32(common.ScreenHeight) - ph) / 2
+		common.DrawRoundedPanel(dst, px-8, py-8, pw+16, ph+16, 12, common.HeaderColor, true, common.BorderColor)
+	}
 
 	if g.showGhost {
 		opt := &ebiten.DrawImageOptions{}
 
-		opt.ColorScale.Scale(0.5, 0.5, 0.5, 1)
+		opt.ColorScale.Scale(1, 1, 1, 0.35)
 
 		opt.GeoM.Translate(
 			(float64(common.ScreenWidth)-float64(g.puzzleImage.Bounds().Dx()))/2,
@@ -260,79 +272,64 @@ func (g *GameScene) renderFrame(dst *ebiten.Image) {
 }
 
 func (g *GameScene) drawHeader(screen *ebiten.Image) {
-	h := g.headerHeight
-
-	common.DrawPanel(screen, 0, 0, float32(common.ScreenWidth), h, common.HeaderColor, false, nil)
-
-	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), 1, color.RGBA{255, 255, 255, 14}, false)
-
-	common.DrawPanel(screen, 0, h-3, float32(common.ScreenWidth), 3, common.PrimaryColor, false, nil)
-
-	for i := 0; i < 4; i++ {
-		alpha := uint8(35 - 7*i)
-		vector.FillRect(screen, 0, h+float32(i), float32(common.ScreenWidth), 1, color.RGBA{0, 0, 0, alpha}, false)
-	}
+	// Top-left floating info pill
+	const pillY float32 = 12
+	const pillH float32 = 52
+	const leftPillW float32 = 430
+	common.DrawRoundedShadow(screen, 16, pillY, leftPillW, pillH, 12, common.ShadowColor, 0, 3)
+	common.DrawRoundedPanel(screen, 16, pillY, leftPillW, pillH, 12, common.HudBackgroundColor, true, common.BorderColor)
 
 	g.text.SetColor(common.TitleColor)
-	g.text.SetSize(32)
+	g.text.SetSize(20)
 	g.text.SetAlign(etxt.Left)
-	g.text.DrawEmbossedAutoWithShadow(screen, fmt.Sprintf("Jigsaw Puzzle - %s", g.pictureName), 32, 32, color.RGBA{0, 0, 0, 100}, 1, 1)
+	g.text.Draw(screen, g.pictureName, 34, int(pillY+pillH/2))
+
+	g.text.SetColor(common.MutedTextColor)
+	g.text.SetSize(16)
+	g.text.SetAlign(etxt.Right)
+	pct := g.puzzle.GetCompletePercentage()
+	g.text.Draw(screen, fmt.Sprintf("%d%%  •  %s", pct, g.getElapsedTime()), int(16+leftPillW-18), int(pillY+pillH/2))
+
+	// Top-right floating action pill
+	const rightPillW float32 = 236
+	rightPillX := float32(common.ScreenWidth) - rightPillW - 16
+	common.DrawRoundedShadow(screen, rightPillX, pillY, rightPillW, pillH, 12, common.ShadowColor, 0, 3)
+	common.DrawRoundedPanel(screen, rightPillX, pillY, rightPillW, pillH, 12, common.HudBackgroundColor, true, common.BorderColor)
 
 	for _, button := range g.headerButtons {
+		button.Y = pillY + (pillH-button.Height())/2
 		button.Draw(screen)
 	}
 }
 
 func (g *GameScene) drawFooter(screen *ebiten.Image) {
-	footerY := float32(common.ScreenHeight) - g.footerHeight
-	h := g.footerHeight
+	const pillH float32 = 52
+	pillY := float32(common.ScreenHeight) - pillH - 12
 
-	common.DrawPanel(screen, 0, footerY, float32(common.ScreenWidth), h, common.FooterColor, false, nil)
+	// Bottom-left floating toggle pill (Image / Ghost)
+	const leftPillW float32 = 232
+	common.DrawRoundedShadow(screen, 16, pillY, leftPillW, pillH, 12, common.ShadowColor, 0, 3)
+	common.DrawRoundedPanel(screen, 16, pillY, leftPillW, pillH, 12, common.HudBackgroundColor, true, common.BorderColor)
 
-	vector.FillRect(screen, 0, footerY, float32(common.ScreenWidth), 3, common.PrimaryColor, false)
-
-	for i := 0; i < 4; i++ {
-		alpha := uint8(35 - 7*i)
-		vector.FillRect(screen, 0, footerY-float32(i+1), float32(common.ScreenWidth), 1, color.RGBA{0, 0, 0, alpha}, false)
-	}
-
-	// Progress bar in the center
-	progress := float32(g.puzzle.GetCompletePercentage()) / 100.0
-	barWidth := float32(280)
-	barHeight := float32(30)
-	barX := float32(common.ScreenWidth)/2 - barWidth/2
-	barY := footerY + (g.footerHeight-barHeight)/2
-
-	common.DrawProgressBar(screen, barX, barY, barWidth, barHeight,
-		progress, common.SurfaceColor, common.SuccessColor, common.PrimaryColor)
-
-	g.text.SetColor(color.RGBA{255, 255, 255, 255})
-	g.text.SetSize(14)
-	g.text.SetAlign(etxt.Center)
-	g.text.DrawEmbossedAutoWithShadow(
-		screen,
-		fmt.Sprintf("%d%%", g.puzzle.GetCompletePercentage()),
-		int(barX+barWidth/2),
-		int(barY+barHeight/2),
-		color.RGBA{0, 0, 0, 80}, 1, 1,
-	)
-
-	// Draw footer buttons - centered vertically
 	for _, button := range g.footerButtons {
-		button.Y = footerY + (g.footerHeight-button.Height())/2
+		button.Y = pillY + (pillH-button.Height())/2
 		button.Draw(screen)
 	}
 
-	// Draw stats on the right - vertically centered
-	g.text.SetColor(common.BodyTextColor)
-	g.text.SetSize(18)
-	g.text.SetAlign(etxt.Right)
-	g.text.DrawEmbossedAutoWithShadow(
+	// Bottom-right floating stats pill
+	const rightPillW float32 = 250
+	rightPillX := float32(common.ScreenWidth) - rightPillW - 16
+	common.DrawRoundedShadow(screen, rightPillX, pillY, rightPillW, pillH, 12, common.ShadowColor, 0, 3)
+	common.DrawRoundedPanel(screen, rightPillX, pillY, rightPillW, pillH, 12, common.HudBackgroundColor, true, common.BorderColor)
+
+	g.text.SetColor(common.MutedTextColor)
+	g.text.SetSize(16)
+	g.text.SetAlign(etxt.Center)
+	g.text.Draw(
 		screen,
-		fmt.Sprintf("Pieces: %d  |  Moves: %d  |  Time: %s", g.puzzle.PieceCount, g.moves, g.getElapsedTime()),
-		int(float32(common.ScreenWidth)-20),
-		int(footerY+g.footerHeight/2),
-		color.RGBA{0, 0, 0, 80}, 1, 1,
+		fmt.Sprintf("%d pieces  •  %d moves", g.puzzle.PieceCount, g.moves),
+		int(rightPillX+rightPillW/2),
+		int(pillY+pillH/2),
 	)
 
 	if g.isPuzzleCompleted {
@@ -345,21 +342,23 @@ func (g *GameScene) drawFooter(screen *ebiten.Image) {
 }
 
 func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
-	bannerY := float32(common.ScreenHeight)/2 - 60
-	bannerH := float32(120)
+	bannerW := float32(420)
+	bannerH := float32(128)
+	bannerX := (float32(common.ScreenWidth) - bannerW) / 2
+	bannerY := float32(common.ScreenHeight)/2 - bannerH/2
 
-	common.DrawPanel(screen, float32(common.ScreenWidth)/2-200, bannerY, 400, bannerH,
-		color.RGBA{20, 20, 30, 220}, true, common.SuccessColor)
+	common.DrawRoundedShadow(screen, bannerX, bannerY, bannerW, bannerH, 16, common.ShadowColorDark, 0, 6)
+	common.DrawRoundedPanel(screen, bannerX, bannerY, bannerW, bannerH, 16, common.SurfaceColor, true, common.SuccessColor)
 
 	g.text.SetColor(common.SuccessColor)
-	g.text.SetSize(36)
+	g.text.SetSize(32)
 	g.text.SetAlign(etxt.Center)
-	g.text.DrawEmbossedHozCenterWithShadow(screen, "Puzzle Completed!", int(bannerY)+40, color.RGBA{0, 0, 0, 100}, 2, 2)
+	g.text.DrawHorizontalCenter(screen, "Puzzle Completed!", int(bannerY)+44)
 
 	elapsed := g.getElapsedTime()
 	g.text.SetColor(common.BodyTextColor)
-	g.text.SetSize(20)
-	g.text.DrawEmbossedHozCenterWithShadow(screen, fmt.Sprintf("Time: %s  |  Moves: %d", elapsed, g.moves), int(bannerY)+75, color.RGBA{0, 0, 0, 80}, 1, 1)
+	g.text.SetSize(18)
+	g.text.DrawHorizontalCenter(screen, fmt.Sprintf("Time: %s  •  Moves: %d", elapsed, g.moves), int(bannerY)+86)
 }
 
 func formatDuration(elapsed int64) string {
