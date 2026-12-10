@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -38,6 +39,11 @@ type GameScene struct {
 	lastTimeUpdate int64
 	elapsedTimeStr string
 
+	ghostViewed bool
+	hintsUsed   int32
+	combo       int32
+	score       int32
+
 	text *common.TextRenderer
 }
 
@@ -68,6 +74,10 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 		boardBg:           boardBg,
 		frameCache:        ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
 		moves:             0,
+		combo:             1,
+		score:             0,
+		ghostViewed:       false,
+		hintsUsed:         0,
 		showGhost:         false,
 		showImage:         false,
 		isPuzzleCompleted: false,
@@ -129,6 +139,11 @@ func (g *GameScene) Init() {
 	g.endTime = 0
 	g.lastInputTime = time.Now()
 	g.moves = 0
+	g.score = 0
+	g.ghostViewed = false
+	g.hintsUsed = 0
+
+	g.resetCombo()
 
 	for _, button := range g.footerButtons {
 		button.Reset()
@@ -153,10 +168,15 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 		if g.puzzle.DropPuzzlePieces() {
 			g.incrementMoves()
 			if g.puzzle.GroupCount() < groupsBefore {
+				g.incrementScore()
+				g.incrementCombo()
+
 				if common.AudioManager != nil {
 					common.AudioManager.PlaySnap()
 				}
 			} else {
+				g.resetCombo()
+
 				if common.AudioManager != nil {
 					common.AudioManager.PlayDrop()
 				}
@@ -204,6 +224,10 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 				g.showImage = !g.showImage
 			case "Ghost":
 				g.showGhost = !g.showGhost
+
+				if !g.ghostViewed && g.showGhost {
+					g.ghostViewed = true
+				}
 			}
 		}
 	}
@@ -212,6 +236,9 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 		if g.puzzle.IsSolved() {
 			g.isPuzzleCompleted = true
 			g.endTime = now.Unix()
+
+			g.calculateFinalScore()
+
 			g.frameCacheValid = false
 			if common.AudioManager != nil {
 				common.AudioManager.PlayComplete()
@@ -224,6 +251,35 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 	}
 
 	return nil
+}
+
+func (g *GameScene) calculateFinalScore() {
+	pieceCount := float64(g.puzzle.PieceCount)
+	minMoves := pieceCount - 1
+	efficiency := common.Clamp(1.0-((float64(g.moves)-minMoves)/(2.0*pieceCount)), 0.0, 1.0)
+	completionBonus := int32((pieceCount * 25) + math.Round(pieceCount*20*efficiency))
+	multiplier := 1.0
+	if !g.ghostViewed {
+		multiplier += 0.05
+	}
+
+	if g.hintsUsed == 0 {
+		multiplier += 0.1
+	}
+
+	g.score = int32(math.Round(float64(g.score+completionBonus) * multiplier))
+}
+
+func (g *GameScene) incrementScore() {
+	g.score += 50 * g.combo
+}
+
+func (g *GameScene) incrementCombo() {
+	g.combo = min(g.combo+1, 8)
+}
+
+func (g *GameScene) resetCombo() {
+	g.combo = 1
 }
 
 func (g *GameScene) incrementMoves() {
