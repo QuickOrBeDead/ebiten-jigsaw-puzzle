@@ -46,16 +46,16 @@ func newStartGameDialog() *startGameDialog {
 		slider: common.NewSlider(sliderX, sliderY, sliderW, 50, 12, 300, 12),
 		startButton: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeNormal,
-			panelX+panelW-240, btnY,
+			panelX+panelW-210, btnY,
 			"Start Puzzle",
-			common.ButtonOption.WithFontSize(20),
-			common.ButtonOption.WithFontColor(common.BodyTextColor),
+			common.ButtonOption.WithFontSize(18),
+			common.ButtonOption.WithFontColor(common.PrimaryTextColor),
 		),
 		cancelButton: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeNormal,
 			panelX+50, btnY,
 			"Cancel",
-			common.ButtonOption.WithFontSize(20),
+			common.ButtonOption.WithFontSize(18),
 			common.ButtonOption.WithFontColor(common.BodyTextColor),
 		),
 		text: common.NewTextRenderer(common.RobotoBoldFontName, common.BodyTextColor, 24, etxt.Center),
@@ -68,8 +68,8 @@ func (d *startGameDialog) Open(img *ebiten.Image, name string) {
 
 	d.previewImage = common.NewPreviewImageWithMax(
 		img, cx, cy, 160, 120,
-		common.PreviewImageOption.WithBGColor(color.Black),
-		common.PreviewImageOption.WithBorderColor(common.MutedTextColor))
+		common.PreviewImageOption.WithBGColor(common.SurfaceColor),
+		common.PreviewImageOption.WithBorderColor(common.BorderColor))
 	d.previewImage.X -= float64(d.previewImage.ScaledW / 2)
 
 	d.imageName = name
@@ -127,23 +127,22 @@ func (d *startGameDialog) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	vector.FillRect(screen, 0, 0, common.ScreenWidth, common.ScreenHeight, color.RGBA{0, 0, 0, 200}, true)
+	vector.FillRect(screen, 0, 0, common.ScreenWidth, common.ScreenHeight, color.RGBA{45, 36, 30, 140}, true)
 
-	common.DrawPanel(screen, d.panelX, d.panelY, d.panelW, d.panelH, common.SurfaceColor, true, common.PrimaryColor)
-
-	common.DrawSoftShadow(screen, d.panelX, d.panelY-2, d.panelW, d.panelH+4, color.RGBA{0, 0, 0, 100}, 6, 6)
+	common.DrawRoundedShadow(screen, d.panelX, d.panelY, d.panelW, d.panelH, 16, common.ShadowColorDark, 0, 8)
+	common.DrawRoundedPanel(screen, d.panelX, d.panelY, d.panelW, d.panelH, 16, common.SurfaceColor, true, common.BorderColor)
 
 	d.text.SetColor(common.TitleColor)
-	d.text.SetSize(26)
+	d.text.SetSize(24)
 	d.text.SetAlign(etxt.Center)
-	d.text.DrawEmbossedHozCenterWithShadow(screen, "Choose Piece Count", int(d.panelY)+30, color.RGBA{0, 0, 0, 80}, 1, 1)
+	d.text.DrawHorizontalCenter(screen, "Choose Piece Count", int(d.panelY)+34)
 
 	d.drawPreview(screen)
 
 	d.text.SetColor(common.BodyTextColor)
-	d.text.SetSize(22)
+	d.text.SetSize(20)
 	d.text.SetAlign(etxt.Center)
-	d.text.DrawEmbossedHozCenterWithShadow(screen, fmt.Sprintf("%d pieces", d.slider.Value), int(d.panelY)+195, color.RGBA{0, 0, 0, 80}, 1, 1)
+	d.text.DrawHorizontalCenter(screen, fmt.Sprintf("%d pieces", d.slider.Value), int(d.panelY)+198)
 
 	d.slider.Draw(screen)
 	d.startButton.Draw(screen)

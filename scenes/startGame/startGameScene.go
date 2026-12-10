@@ -1,22 +1,26 @@
 package startGame
 
 import (
-	"image/color"
-	"image/jpeg"
+	"image"
+	_ "image/jpeg"
+	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-	"github.com/sqweek/dialog"
 	"github.com/tinne26/etxt"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/assets"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 )
+
+type uploadedImageResult struct {
+	name string
+	img  *ebiten.Image
+	err  error
+}
 
 type imageWithName struct {
 	image *ebiten.Image
@@ -35,6 +39,7 @@ type puzzleImage struct {
 type StartGameScene struct {
 	images       []*puzzleImage
 	uploadButton *common.Button
+	uploadCh     chan uploadedImageResult
 	gameImage    *common.GameImage
 	text         *common.TextRenderer
 	startDialog  *startGameDialog
@@ -67,8 +72,8 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 
 		numRows := (numImages + numCols - 1) / numCols
 
-		topMargin := 120.0
-		bottomMargin := 200.0
+		topMargin := 86.0
+		bottomMargin := 170.0
 		leftMargin := 60.0
 		rightMargin := 60.0
 
@@ -125,12 +130,13 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 	return &StartGameScene{
 		images:    puzzleImages,
 		gameImage: gameImage,
+		uploadCh:  make(chan uploadedImageResult, 1),
 		uploadButton: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeBig,
-			float32((screenWidth-260)/2), float32(buttonY),
+			float32((screenWidth-284)/2), float32(buttonY),
 			"Upload Image",
-			common.ButtonOption.WithFontSize(22),
-			common.ButtonOption.WithFontColor(common.BodyTextColor),
+			common.ButtonOption.WithFontSize(20),
+			common.ButtonOption.WithFontColor(common.PrimaryTextColor),
 		),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
@@ -152,20 +158,24 @@ func (s *StartGameScene) Init() {
 }
 
 func (s *StartGameScene) Update(context *common.SceneContext) error {
+	select {
+	case res := <-s.uploadCh:
+		if res.err != nil {
+			return res.err
+		}
+		if res.img != nil {
+			s.startDialog.Open(res.img, res.name)
+		}
+	default:
+	}
+
 	mx, my := ebiten.CursorPosition()
 
 	s.backBtn.Update(context)
 	s.uploadButton.Update(context)
 
 	if s.uploadButton.Clicked() {
-		name, img, err := loadImageFromDesktop()
-		if err != nil && err != dialog.Cancelled {
-			return err
-		}
-
-		if img != nil {
-			s.startDialog.Open(img, name)
-		}
+		requestImageUpload(s.uploadCh)
 	}
 
 	if s.startDialog.IsOpen() {
@@ -203,23 +213,15 @@ func (s *StartGameScene) Update(context *common.SceneContext) error {
 }
 
 func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.Fill(common.BackgroundColor)
+	common.DrawLinenBackground(screen)
 
-	const headerH float32 = 120
-	common.DrawPanel(screen, 0, 0, float32(common.ScreenWidth), headerH, common.HeaderColor, false, nil)
-
-	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), 1, color.RGBA{255, 255, 255, 14}, false)
-
-	common.DrawPanel(screen, 0, headerH-3, float32(common.ScreenWidth), 3, common.PrimaryColor, false, nil)
-
-	for i := 0; i < 4; i++ {
-		alpha := uint8(35 - 7*i)
-		vector.FillRect(screen, 0, headerH+float32(i), float32(common.ScreenWidth), 1, color.RGBA{0, 0, 0, alpha}, false)
-	}
+	const headerH float32 = 64
+	common.DrawSceneHeader(screen, headerH)
 
 	s.text.SetColor(common.TitleColor)
-	s.text.SetSize(42)
-	s.text.DrawEmbossedAutoWithShadow(screen, "Select a Puzzle Image", common.ScreenWidth/2, 50, color.RGBA{0, 0, 0, 100}, 2, 2)
+	s.text.SetSize(30)
+	s.text.SetAlign(etxt.Center)
+	s.text.Draw(screen, "Select a Puzzle Image", common.ScreenWidth/2, 32)
 
 	s.backBtn.Draw(screen)
 
@@ -231,41 +233,32 @@ func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext
 		img.previewImage.Scale += (targetScale - img.previewImage.Scale) * 0.15
 
 		cardColor := common.SurfaceColor
+		borderColor := common.BorderColor
 		if img.hovered {
 			cardColor = common.SurfaceHoverColor
+			borderColor = common.PrimaryColor
 		}
 
 		img.previewImage.BGColor = cardColor
+		img.previewImage.BorderColor = borderColor
 		img.previewImage.Draw(screen)
 	}
 
+	s.text.SetColor(common.MutedTextColor)
+	s.text.SetSize(16)
 	if len(s.images) > 0 {
 		lastImg := s.images[len(s.images)-1]
 		imgH := float64(lastImg.previewImage.ScaledH)
-		orY := int(lastImg.y + imgH + 70)
-		s.text.SetColor(common.MutedTextColor)
-		s.text.SetSize(18)
-		s.text.DrawEmbossedHozCenterWithShadow(screen, "OR", orY, color.RGBA{0, 0, 0, 80}, 1, 1)
+		captionBottom := int(lastImg.y + imgH + 30)
+		orY := (captionBottom + int(s.uploadButton.Y)) / 2
+		s.text.DrawHorizontalCenter(screen, "OR", orY)
 	} else {
-		s.text.SetColor(common.MutedTextColor)
-		s.text.SetSize(18)
-		s.text.DrawEmbossedHozCenterWithShadow(screen, "OR", 300, color.RGBA{0, 0, 0, 80}, 1, 1)
+		s.text.DrawHorizontalCenter(screen, "OR", 300)
 	}
 
 	s.uploadButton.Draw(screen)
 
 	s.startDialog.Draw(screen)
-}
-
-func loadImageFromDesktop() (string, *ebiten.Image, error) {
-	path, err := dialog.File().Filter("Image files", "jpg", "jpeg").Load()
-	if err != nil {
-		return "", nil, err
-	}
-
-	img, err := loadJpegImageFromPath(path)
-
-	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), img, err
 }
 
 func loadImages(fsys fs.FS, path string) ([]*imageWithName, error) {
@@ -304,29 +297,15 @@ func loadJpegImageFromFS(fsys fs.FS, path string) (*ebiten.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	defer file.Close()
 
-	img, err := jpeg.Decode(file)
-	if err != nil {
-		return nil, err
-	}
-
-	return ebiten.NewImageFromImage(img), nil
+	return decodeImage(file)
 }
 
-func loadJpegImageFromPath(path string) (*ebiten.Image, error) {
-	file, err := os.Open(path)
+func decodeImage(r io.Reader) (*ebiten.Image, error) {
+	img, _, err := image.Decode(r)
 	if err != nil {
 		return nil, err
 	}
-
-	defer file.Close()
-
-	img, err := jpeg.Decode(file)
-	if err != nil {
-		return nil, err
-	}
-
 	return ebiten.NewImageFromImage(img), nil
 }
