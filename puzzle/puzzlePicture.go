@@ -157,7 +157,18 @@ func calculatePieceData(p *PuzzlePicture, cols int, rows int, pieceCount int) []
 			maxPieceH = rowHeights[i]
 		}
 	}
-	randomX1Min, randomX1Max, randomX2Min, randomX2Max, randomYMin, randomYMax := float32(0.), float32(common.SpawnAreaLeftMaxX)-float32(maxPieceW), float32(common.SpawnAreaRightMinX)-float32(maxPieceW), float32(common.ScreenWidth)-float32(maxPieceW), float32(common.SpawnAreaMinY), float32(common.ScreenHeight)-float32(maxPieceH)-common.SpawnAreaBottomOffset
+	randomX1Min, randomX1Max := float32(16), float32(common.SpawnAreaLeftMaxX)-float32(maxPieceW)
+	if randomX1Max < randomX1Min {
+		randomX1Max = randomX1Min
+	}
+	randomX2Min, randomX2Max := float32(common.SpawnAreaRightMinX), float32(common.ScreenWidth)-float32(maxPieceW)-16
+	if randomX2Max < randomX2Min {
+		randomX2Max = randomX2Min
+	}
+	randomYMin, randomYMax := float32(common.SpawnAreaMinY), float32(common.ScreenHeight)-float32(maxPieceH)-common.SpawnAreaBottomOffset
+	if randomYMax < randomYMin {
+		randomYMax = randomYMin
+	}
 
 	pieceDataArr := make([]pieceData, pieceCount)
 
