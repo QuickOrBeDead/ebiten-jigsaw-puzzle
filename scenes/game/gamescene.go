@@ -14,6 +14,8 @@ import (
 	"github.com/tinne26/etxt"
 )
 
+const progressBarH = 12
+
 type GameScene struct {
 	gameImage         *common.GameImage
 	puzzle            *puzzle.Puzzle
@@ -58,7 +60,7 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 	}
 
 	boardBg := ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
-	common.DrawLinenBackground(boardBg)
+	drawBackground(boardBg, gameImage.GetImage())
 
 	hudImg := buildHUDFrameCache(text)
 	hudImageOpt := &ebiten.DrawImageOptions{}
@@ -304,15 +306,6 @@ func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 func (g *GameScene) renderFrame(dst *ebiten.Image) {
 	dst.DrawImage(g.boardBg, nil)
 
-	// Subtle tabletop mat framing the target puzzle area
-	if g.puzzleImage != nil {
-		pw := float32(g.puzzleImage.Bounds().Dx())
-		ph := float32(g.puzzleImage.Bounds().Dy())
-		px := (float32(common.ScreenWidth) - pw) / 2
-		py := (float32(common.ScreenHeight) - ph) / 2
-		common.DrawRoundedPanel(dst, px-8, py-8, pw+16, ph+16, 12, common.HeaderColor, 1.5, common.BorderColor, false)
-	}
-
 	if g.showGhost {
 		opt := &ebiten.DrawImageOptions{}
 
@@ -369,7 +362,7 @@ func (g *GameScene) drawHeader(screen *ebiten.Image) {
 	if fillW > 0 {
 		fillTop := color.RGBA{R: 76, G: 217, B: 100, A: 255} // #4CD964
 		fillBot := color.RGBA{R: 36, G: 138, B: 61, A: 255}  // #248A3D
-		common.DrawGradientRoundedPanel(screen, trackX, trackY, fillW, 8, 4, fillTop, fillBot, 0, nil, false)
+		common.DrawGradientRoundedPanel(screen, trackX, trackY, fillW, progressBarH, 4, fillTop, fillBot, 0, nil, false)
 	}
 
 	goldLit := color.RGBA{R: 255, G: 212, B: 71, A: 255}  // #FFD447
@@ -491,10 +484,10 @@ func buildHUDFrameCache(text *common.TextRenderer) *ebiten.Image {
 	wellLabelColor := color.RGBA{R: 217, G: 182, B: 132, A: 255} // #D9B684 - Muted warm gold ("TIME", "POINTS", "COMBO")
 
 	// 1. Hanging progress tray
-	const progressTrayW, progressTrayH = 340, 40
+	const progressTrayW, progressTrayH = 340, 44
 	const progressTrayX, progressTrayY = (w - progressTrayW) / 2, 44
 	common.DrawGradientRoundedPanel(img, progressTrayX, progressTrayY, progressTrayW, progressTrayH, 10, goldFill, goldBottom, 1.5, goldBorder, true)
-	common.DrawGradientRoundedPanel(img, (w-(progressTrayW-10))/2, progressTrayY+10, progressTrayW-10, 10, 8, wellTop, wellBottom, 1, goldBorder, false)
+	common.DrawGradientRoundedPanel(img, (w-(progressTrayW-10))/2, progressTrayY+10, progressTrayW-10, progressBarH, 8, wellTop, wellBottom, 1, goldBorder, false)
 
 	// 2. Main bar + 3 dark inset wells
 	const wellH = 28
@@ -533,4 +526,27 @@ func buildHUDFrameCache(text *common.TextRenderer) *ebiten.Image {
 	common.StrokePathWithColor(img, tabRight, 0, 0, 2, goldBorder, true)
 
 	return img
+}
+
+func drawBackground(target *ebiten.Image, puzzleImage *ebiten.Image) {
+	target.Fill(color.RGBA{R: 158, G: 111, B: 67, A: 255}) // #9E6F43
+	w := float32(target.Bounds().Dx())
+	h := float32(target.Bounds().Dy())
+	lineColor := color.RGBA{R: 6, G: 3, B: 1, A: 16} // #5A3418
+	const step float32 = 24
+	for x := step; x < w; x += step {
+		vector.FillRect(target, x, 0, 3, h, lineColor, false)
+	}
+
+	// Subtle tabletop mat framing the target puzzle area
+	if puzzleImage != nil {
+		pw := float32(puzzleImage.Bounds().Dx())
+		ph := float32(puzzleImage.Bounds().Dy())
+		px := (float32(common.ScreenWidth) - pw) / 2
+		py := (float32(common.ScreenHeight) - ph) / 2
+
+		matBg := color.RGBA{R: 11, G: 8, B: 7, A: 64}         // #2D211B @ 25% (premultiplied)
+		matBorder := color.RGBA{R: 107, G: 68, B: 35, A: 255} // #6B4423
+		common.DrawRoundedPanel(target, px-8, py-8, pw+16, ph+16, 12, matBg, 4, matBorder, false)
+	}
 }
