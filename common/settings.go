@@ -10,42 +10,46 @@ const (
 	// Spawn area bounds for puzzle pieces
 	SpawnAreaLeftMaxX     = 320 // Max X for left spawn column (320px from left)
 	SpawnAreaRightMinX    = 960 // Min X for right spawn column (ScreenWidth - SpawnAreaLeftMaxX)
-	SpawnAreaMinY         = 68  // Min Y for spawn area
-	SpawnAreaBottomOffset = 60  // Offset from ScreenHeight for spawn area max Y
+	SpawnAreaMinY         = 76  // Min Y for spawn area
+	SpawnAreaBottomOffset = 72  // Offset from ScreenHeight for spawn area max Y
 )
 
 var (
-	// Primary background colors - deep dark blue-gray theme
-	BackgroundColor = color.RGBA{R: 18, G: 18, B: 24, A: 255} // #121218
-	HeaderColor     = color.RGBA{R: 26, G: 29, B: 40, A: 255} // #1A1D28
-	FooterColor     = color.RGBA{R: 26, G: 29, B: 40, A: 255} // #1A1D28
+	// Sunlit Linen & Oak - Cozy Tabletop palette
+	BackgroundColor    = color.RGBA{R: 243, G: 236, B: 225, A: 255} // #F3ECE1 - Warm linen tabletop
+	HeaderColor        = color.RGBA{R: 230, G: 219, B: 201, A: 255} // #E6DBC9 - Soft oak frame
+	FooterColor        = color.RGBA{R: 230, G: 219, B: 201, A: 255} // #E6DBC9 - Soft oak frame
+	HudBackgroundColor = color.RGBA{R: 235, G: 231, B: 225, A: 235} // #FFFBF4 @ 92% (premultiplied) - Translucent HUD pill
 
 	// Surface colors for panels, cards, and UI elements
-	SurfaceColor       = color.RGBA{R: 32, G: 32, B: 42, A: 255} // #20202A
-	SurfaceHoverColor  = color.RGBA{R: 40, G: 40, B: 52, A: 255} // #282834
-	SurfaceActiveColor = color.RGBA{R: 48, G: 48, B: 60, A: 255} // #30303C
+	SurfaceColor       = color.RGBA{R: 255, G: 251, B: 244, A: 255} // #FFFBF4 - Warm cream card
+	SurfaceHoverColor  = color.RGBA{R: 247, G: 239, B: 226, A: 255} // #F7EFE2 - Hover state
+	SurfaceActiveColor = color.RGBA{R: 237, G: 227, B: 210, A: 255} // #EDE3D2 - Active/pressed state
+	BorderColor        = color.RGBA{R: 200, G: 184, B: 162, A: 255} // #C8B8A2 - Crisp oak border
 
-	// Text colors
-	TitleColor        = color.RGBA{R: 212, G: 168, B: 75, A: 255}  // #D4A84B - Warm amber/gold
-	BodyTextColor     = color.RGBA{R: 226, G: 228, B: 235, A: 255} // #E2E4EB - Soft white
-	MutedTextColor    = color.RGBA{R: 142, G: 146, B: 163, A: 255} // #8E92A3 - Secondary text
-	DisabledTextColor = color.RGBA{R: 90, G: 90, B: 100, A: 255}   // #5A5A64 - Disabled state
+	// Text colors - Flat, high-contrast espresso & warm taupe
+	TitleColor        = color.RGBA{R: 45, G: 36, B: 30, A: 255}    // #2D241E - Deep espresso
+	BodyTextColor     = color.RGBA{R: 45, G: 36, B: 30, A: 255}    // #2D241E - Deep espresso
+	MutedTextColor    = color.RGBA{R: 117, G: 104, B: 92, A: 255}  // #75685C - Warm taupe
+	DisabledTextColor = color.RGBA{R: 168, G: 156, B: 144, A: 255} // #A89C90 - Muted oak
+	PrimaryTextColor  = color.RGBA{R: 255, G: 255, B: 255, A: 255} // #FFFFFF - Crisp white on sage
 
-	// Accent colors - professional blue
-	PrimaryColor       = color.RGBA{R: 70, G: 140, B: 245, A: 255} // #468CF5
-	PrimaryHoverColor  = color.RGBA{R: 92, G: 160, B: 255, A: 255} // #5CA0FF
-	PrimaryActiveColor = color.RGBA{R: 55, G: 120, B: 230, A: 255} // #3778E6
+	// Accent colors - Sage green primary, warm clay highlight
+	PrimaryColor       = color.RGBA{R: 78, G: 122, B: 91, A: 255} // #4E7A5B - Sage green
+	PrimaryHoverColor  = color.RGBA{R: 94, G: 141, B: 108, A: 255} // #5E8D6C - Lighter sage
+	PrimaryActiveColor = color.RGBA{R: 63, G: 102, B: 75, A: 255}  // #3F664B - Deeper sage
+	AccentColor        = color.RGBA{R: 200, G: 109, B: 81, A: 255} // #C86D51 - Warm clay
 
-	SecondaryButtonColor       = color.RGBA{R: 42, G: 44, B: 56, A: 255} // #2A2C38
-	SecondaryButtonHoverColor  = color.RGBA{R: 58, G: 60, B: 72, A: 255} // #3A3C48
-	SecondaryButtonActiveColor = color.RGBA{R: 68, G: 70, B: 84, A: 255} // #444654
+	SecondaryButtonColor       = color.RGBA{R: 255, G: 251, B: 244, A: 255} // #FFFBF4 - Warm cream button
+	SecondaryButtonHoverColor  = color.RGBA{R: 245, G: 235, B: 220, A: 255} // #F5EBDC - Hover cream
+	SecondaryButtonActiveColor = color.RGBA{R: 234, G: 224, B: 208, A: 255} // #EAE0D0 - Active oak
 
 	// Semantic colors
-	SuccessColor = color.RGBA{R: 76, G: 175, B: 132, A: 255} // #4CAF84 - Teal-green
-	WarningColor = color.RGBA{R: 255, G: 180, B: 60, A: 255} // #FFB43C
-	ErrorColor   = color.RGBA{R: 225, G: 85, B: 85, A: 255}  // #E15555
+	SuccessColor = color.RGBA{R: 78, G: 122, B: 91, A: 255}  // #4E7A5B - Sage green
+	WarningColor = color.RGBA{R: 200, G: 135, B: 60, A: 255} // #C8873C - Warm ochre
+	ErrorColor   = color.RGBA{R: 192, G: 78, B: 68, A: 255}  // #C04E44 - Terracotta red
 
-	// Shadow colors
-	ShadowColor     = color.RGBA{R: 0, G: 0, B: 0, A: 40} // Subtle shadow
-	ShadowColorDark = color.RGBA{R: 0, G: 0, B: 0, A: 80} // Darker shadow
+	// Shadow colors (premultiplied RGBA)
+	ShadowColor     = color.RGBA{R: 5, G: 4, B: 3, A: 28}  // Warm subtle shadow
+	ShadowColorDark = color.RGBA{R: 10, G: 8, B: 6, A: 55} // Deeper warm shadow
 )
