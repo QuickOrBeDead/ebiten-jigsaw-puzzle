@@ -327,7 +327,7 @@ func (g *GameScene) renderFrame(dst *ebiten.Image) {
 func (g *GameScene) drawHeader(screen *ebiten.Image) {
 	// Top-left floating info pill
 	const pillY float32 = 12
-	const pillH float32 = 52
+	const pillH float32 = 55
 	const leftPillW float32 = 350
 	hudTop := common.HudBackgroundColor
 	hudBot := color.RGBA{R: 222, G: 214, B: 201, A: 235}
@@ -336,7 +336,7 @@ func (g *GameScene) drawHeader(screen *ebiten.Image) {
 	g.text.SetColor(common.TitleColor)
 	g.text.SetSize(20)
 	g.text.SetAlign(etxt.Left)
-	g.text.Draw(screen, g.pictureName, 34, int(pillY+pillH/2))
+	g.text.Draw(screen, g.pictureName, 34, int(math.Round(float64(pillY+pillH/2))))
 
 	// Center jigsaw HUD dynamic content (frame is baked into boardBg at x=395, y=10)
 	const hudX float32 = (common.ScreenWidth - 490) / 2
@@ -348,15 +348,15 @@ func (g *GameScene) drawHeader(screen *ebiten.Image) {
 	g.text.SetAlign(etxt.Right)
 	g.text.SetSize(16)
 	g.text.SetColor(wellValueColor)
-	g.text.Draw(screen, g.getElapsedTime(), int(hudX+30+120-12), int(hudY+24))
-	g.text.Draw(screen, fmt.Sprintf("%d", g.score), int(hudX+166+150-12), int(hudY+24))
+	g.text.Draw(screen, g.getElapsedTime(), int(hudX+30+120-12), int(hudY+27))
+	g.text.Draw(screen, fmt.Sprintf("%d", g.score), int(hudX+166+150-12), int(hudY+27))
 	g.text.SetColor(wellComboColor)
-	g.text.Draw(screen, fmt.Sprintf("x%d", g.combo), int(hudX+332+120-12), int(hudY+24))
+	g.text.Draw(screen, fmt.Sprintf("x%d", g.combo), int(hudX+332+120-12), int(hudY+27))
 
 	// Progress fill & 3 hanging star milestones
 	pct := g.puzzle.GetCompletePercentage()
 	const trackX = hudX + (490-330)/2 + 1
-	const trackY = hudY + 42 + 10 + 1
+	const trackY = hudY + 46 + 10 + 1
 	const trackW float32 = 328
 	fillW := trackW * float32(pct) / 100.0
 	if fillW > 0 {
@@ -391,7 +391,7 @@ func (g *GameScene) drawHeader(screen *ebiten.Image) {
 }
 
 func (g *GameScene) drawFooter(screen *ebiten.Image) {
-	const pillH float32 = 52
+	const pillH float32 = 55
 	pillY := float32(common.ScreenHeight) - pillH - 12
 
 	// Bottom-left floating toggle pill (Image / Ghost)
@@ -471,7 +471,7 @@ func (g *GameScene) getElapsedTime() string {
 }
 
 func buildHUDFrameCache(text *common.TextRenderer) *ebiten.Image {
-	const w, h = 490, 88
+	const w, h = 490, 108
 	img := ebiten.NewImage(w, h)
 
 	goldTop := color.RGBA{R: 246, G: 195, B: 88, A: 255}         // #F6C358
@@ -484,44 +484,46 @@ func buildHUDFrameCache(text *common.TextRenderer) *ebiten.Image {
 	wellLabelColor := color.RGBA{R: 217, G: 182, B: 132, A: 255} // #D9B684 - Muted warm gold ("TIME", "POINTS", "COMBO")
 
 	// 1. Hanging progress tray
-	const progressTrayW, progressTrayH = 340, 44
-	const progressTrayX, progressTrayY = (w - progressTrayW) / 2, 44
+	const progressTrayW, progressTrayH = 340, 55
+	const progressTrayX, progressTrayY = (w - progressTrayW) / 2, 50
 	common.DrawGradientRoundedPanel(img, progressTrayX, progressTrayY, progressTrayW, progressTrayH, 10, goldFill, goldBottom, 1.5, goldBorder, true)
+
+	// progress bar
 	common.DrawGradientRoundedPanel(img, (w-(progressTrayW-10))/2, progressTrayY+10, progressTrayW-10, progressBarH, 8, wellTop, wellBottom, 1, goldBorder, false)
 
 	// 2. Main bar + 3 dark inset wells
-	const wellH = 28
+	const wellH = 30
 	const timeX, timeW = 30, 120
 	const scoreX, scoreW = 166, 150
 	const comboX, comboW = 332, 120
 
-	common.DrawGradientRoundedPanel(img, 15, 2, 460, 44, 22, goldTop, goldBottom, 1.5, goldBorder, true)
-	common.DrawGradientRoundedPanel(img, timeX, 10, timeW, wellH, 16, wellTop, wellBottom, 1.5, goldBorder, false)   // Time
-	common.DrawGradientRoundedPanel(img, scoreX, 10, scoreW, wellH, 16, wellTop, wellBottom, 1.5, goldBorder, false) // Score
-	common.DrawGradientRoundedPanel(img, comboX, 10, comboW, wellH, 16, wellTop, wellBottom, 1.5, goldBorder, false) // Combo
+	common.DrawGradientRoundedPanel(img, 15, 2, 460, 50, 23, goldTop, goldBottom, 1.5, goldBorder, true)
+	common.DrawGradientRoundedPanel(img, timeX, 12, timeW, wellH, 16, wellTop, wellBottom, 1.5, goldBorder, false)   // Time
+	common.DrawGradientRoundedPanel(img, scoreX, 12, scoreW, wellH, 16, wellTop, wellBottom, 1.5, goldBorder, false) // Score
+	common.DrawGradientRoundedPanel(img, comboX, 12, comboW, wellH, 16, wellTop, wellBottom, 1.5, goldBorder, false) // Combo
 
 	text.SetColor(wellLabelColor)
 	text.SetSize(14)
 	text.SetAlign(etxt.Left)
 
-	text.Draw(img, "TIME", timeX+13, 24)
-	text.Draw(img, "SCORE", scoreX+13, 24)
-	text.Draw(img, "COMBO", comboX+13, 24)
+	text.Draw(img, "TIME", timeX+13, 27)
+	text.Draw(img, "SCORE", scoreX+13, 27)
+	text.Draw(img, "COMBO", comboX+13, 27)
 
 	text.SetColor(wellFill)
 	text.SetSize(22)
 	text.SetAlign(etxt.Left)
-	text.Draw(img, "•", timeX+timeW+4, 26)
-	text.Draw(img, "•", scoreX+scoreW+4, 26)
+	text.Draw(img, "•", timeX+timeW+4, 27)
+	text.Draw(img, "•", scoreX+scoreW+4, 27)
 
 	// Left & right circular jigsaw tabs
 	tabLeft := &vector.Path{}
-	tabLeft.Arc(18, 24, 5, 0, 2*math.Pi, vector.Clockwise)
+	tabLeft.Arc(18, 27, 5, 0, 2*math.Pi, vector.Clockwise)
 	common.FillPathWithColor(img, tabLeft, 0, 0, goldFill, true)
 	common.StrokePathWithColor(img, tabLeft, 0, 0, 2, goldBorder, true)
 
 	tabRight := &vector.Path{}
-	tabRight.Arc(w-18, 24, 5, 0, 2*math.Pi, vector.Clockwise)
+	tabRight.Arc(w-18, 27, 5, 0, 2*math.Pi, vector.Clockwise)
 	common.FillPathWithColor(img, tabRight, 0, 0, goldFill, true)
 	common.StrokePathWithColor(img, tabRight, 0, 0, 2, goldBorder, true)
 
