@@ -138,6 +138,7 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 
 	t.ResetNeighbors(puz.pieceMap, s.Pieces)
 	t.Pieces = append(t.Pieces, s.Pieces...)
+	t.UpdateBounds()
 	t.UpdateConnectedSlotsCount()
 	s.Pieces = nil
 

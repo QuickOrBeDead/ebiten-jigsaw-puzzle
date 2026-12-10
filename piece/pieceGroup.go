@@ -28,7 +28,10 @@ type PieceGroup struct {
 
 var inverseEdge = [4]edge.Edge{edge.Bottom, edge.Left, edge.Top, edge.Right}
 
-const MergeSnapThreshold = 5 // Max pixel distance to trigger piece merge
+const (
+	MergeSnapThreshold = 5 // Max pixel distance to trigger piece merge
+	shadowPadding      = 10
+)
 
 func NewPieceGroup(id GroupId, p *Piece) *PieceGroup {
 	pg := &PieceGroup{
@@ -40,8 +43,9 @@ func NewPieceGroup(id GroupId, p *Piece) *PieceGroup {
 		y:                   p.Pos.Y,
 	}
 	pg.path.AddPath(p.Geo.Path, &vector.AddPathOptions{})
-	pg.updateBounds()
+	pg.UpdateBounds()
 	pg.cacheShadow()
+	pg.shadowImageCacheValid = true
 	return pg
 }
 
@@ -49,7 +53,6 @@ func (pg *PieceGroup) MergePath(p *Piece) {
 	op := &vector.AddPathOptions{}
 	op.GeoM.Translate(float64(p.Pos.X-pg.x), float64(p.Pos.Y-pg.y))
 	pg.path.AddPath(p.Geo.Path, op)
-	pg.updateBounds()
 	pg.shadowImageCacheValid = false
 }
 
@@ -85,12 +88,11 @@ func (g *PieceGroup) bounds() (x, y, w, h, pieceW, pieceH int) {
 	return minX, minY, maxX - minX, maxY - minY, maxPieceX - minX, maxPieceY - minY
 }
 
-func (g *PieceGroup) updateBounds() {
+func (g *PieceGroup) UpdateBounds() {
 	g.boundsX, g.boundsY, g.boundsW, g.boundsH, g.pieceBoundsW, g.pieceBoundsH = g.bounds()
 }
 
 func (g *PieceGroup) cacheShadow() {
-	shadowPadding := 10
 	if g.shadowImage != nil {
 		g.shadowImage.Deallocate()
 	}
