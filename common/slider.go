@@ -46,10 +46,10 @@ func NewSlider(x, y, width, height float32, min, max, step int) *Slider {
 		Max:              max,
 		Step:             step,
 		Value:            v,
-		TrackColor:       color.RGBA{60, 60, 70, 255},
+		TrackColor:       BorderColor,
 		FillColor:        PrimaryColor,
-		ThumbColor:       color.RGBA{200, 200, 210, 255},
-		ThumbHoverColor:  color.RGBA{230, 230, 240, 255},
+		ThumbColor:       SurfaceColor,
+		ThumbHoverColor:  SurfaceHoverColor,
 		ThumbActiveColor: PrimaryColor,
 		trackHeight:      8,
 		thumbRadius:      12,
@@ -181,16 +181,16 @@ func (s *Slider) Draw(screen *ebiten.Image) {
 	}
 
 	path := vector.Path{}
-	path.MoveTo(thumbCX, cy)
 	path.Arc(thumbCX, cy, s.thumbRadius, 0, 2*math.Pi, vector.Clockwise)
 	path.Close()
 	FillPathWithColor(screen, &path, 0, 0, thumbColor, true)
 
-	StrokePathWithColor(screen, &path, 0, 0, 2, color.RGBA{255, 255, 255, 60}, true)
+	StrokePathWithColor(screen, &path, 0, 0, 2, PrimaryColor, true)
 }
 
 func drawTrack(screen *ebiten.Image, x, y, w, h float32, c color.RGBA) {
-	vector.FillRect(screen, x, y, w, h, c, true)
+	path := RoundedRectPath(x, y, w, h, h/2)
+	FillPathWithColor(screen, path, 0, 0, c, true)
 }
 
 func mixColors(a, b color.RGBA, t float32) color.RGBA {
