@@ -2,10 +2,8 @@ package home
 
 import (
 	"fmt"
-	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -23,10 +21,12 @@ type SettingsScene struct {
 
 func NewSettingsScene(context *common.SceneContext) *SettingsScene {
 	settings := common.GetSettings()
-	sliderX := float32(common.ScreenWidth-300) / 2
-	sfxSlider := common.NewSlider(sliderX, 140, 300, 40, 0, 100, 1)
+	const cardW float32 = 460
+	cardX := (float32(common.ScreenWidth) - cardW) / 2
+	sliderX := cardX + 55
+	sfxSlider := common.NewSlider(sliderX, 240, 300, 40, 0, 100, 1)
 	sfxSlider.Value = int(settings.SFXVolume * 100)
-	musicSlider := common.NewSlider(sliderX, 220, 300, 40, 0, 100, 1)
+	musicSlider := common.NewSlider(sliderX, 325, 300, 40, 0, 100, 1)
 	musicSlider.Value = int(settings.MusicVolume * 100)
 
 	return &SettingsScene{
@@ -77,41 +77,40 @@ func (s *SettingsScene) Update(context *common.SceneContext) error {
 }
 
 func (s *SettingsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.Fill(common.BackgroundColor)
+	common.DrawLinenBackground(screen)
 
 	const headerH float32 = 64
-	common.DrawPanel(screen, 0, 0, float32(common.ScreenWidth), headerH, common.HeaderColor, false, nil)
-	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), 1, color.RGBA{255, 255, 255, 14}, false)
-	common.DrawPanel(screen, 0, headerH-3, float32(common.ScreenWidth), 3, common.PrimaryColor, false, nil)
-	for i := 0; i < 4; i++ {
-		alpha := uint8(35 - 7*i)
-		vector.FillRect(screen, 0, headerH+float32(i), float32(common.ScreenWidth), 1, color.RGBA{0, 0, 0, alpha}, false)
-	}
+	common.DrawSceneHeader(screen, headerH)
 
-	s.title.SetSize(32)
-	s.title.DrawEmbossedAutoWithShadow(screen, "Settings", common.ScreenWidth/2, 32, color.RGBA{0, 0, 0, 100}, 1, 1)
-
+	s.title.SetSize(30)
+	s.title.Draw(screen, "Settings", common.ScreenWidth/2, 32)
 	s.backBtn.Draw(screen)
 
-	s.body.SetSize(22)
-	s.body.SetAlign(etxt.Left)
+	const cardW float32 = 460
+	const cardH float32 = 250
+	cardX := (float32(common.ScreenWidth) - cardW) / 2
+	cardY := float32(150)
+	common.DrawRoundedShadow(screen, cardX, cardY, cardW, cardH, 16, common.ShadowColorDark, 0, 5)
+	common.DrawRoundedPanel(screen, cardX, cardY, cardW, cardH, 16, common.SurfaceColor, true, common.BorderColor)
 
-	sectionY := 90
-	sliderX := (common.ScreenWidth - 300) / 2
+	sliderX := int(cardX + 55)
 
-	s.body.SetColor(common.TitleColor)
-	s.body.SetSize(20)
+	s.body.SetColor(common.AccentColor)
+	s.body.SetSize(18)
 	s.body.SetAlign(etxt.Center)
-	s.body.DrawEmbossedAutoWithShadow(screen, "Audio", common.ScreenWidth/2, sectionY, color.RGBA{0, 0, 0, 80}, 1, 1)
+	s.body.Draw(screen, "AUDIO", common.ScreenWidth/2, int(cardY)+34)
 
 	s.body.SetAlign(etxt.Left)
 	s.body.SetColor(common.BodyTextColor)
 	s.body.SetSize(18)
-	s.body.DrawEmbossedAutoWithShadow(screen, "SFX Volume", sliderX, sectionY+35, color.RGBA{0, 0, 0, 80}, 1, 1)
+	s.body.Draw(screen, "SFX Volume", sliderX, 222)
 	s.sfxSlider.Draw(screen)
-	s.body.DrawEmbossedAutoWithShadow(screen, fmt.Sprintf("%d%%", s.sfxSlider.Value), sliderX+320, sectionY+35, color.RGBA{0, 0, 0, 80}, 1, 1)
+	s.body.SetColor(common.MutedTextColor)
+	s.body.Draw(screen, fmt.Sprintf("%d%%", s.sfxSlider.Value), sliderX+314, 260)
 
-	s.body.DrawEmbossedAutoWithShadow(screen, "Music Volume", sliderX, sectionY+115, color.RGBA{0, 0, 0, 80}, 1, 1)
+	s.body.SetColor(common.BodyTextColor)
+	s.body.Draw(screen, "Music Volume", sliderX, 307)
 	s.musicSlider.Draw(screen)
-	s.body.DrawEmbossedAutoWithShadow(screen, fmt.Sprintf("%d%%", s.musicSlider.Value), sliderX+320, sectionY+115, color.RGBA{0, 0, 0, 80}, 1, 1)
+	s.body.SetColor(common.MutedTextColor)
+	s.body.Draw(screen, fmt.Sprintf("%d%%", s.musicSlider.Value), sliderX+314, 345)
 }

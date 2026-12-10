@@ -1,7 +1,6 @@
 package home
 
 import (
-	"image/color"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -173,19 +172,13 @@ func (s *CreditsScene) Update(context *common.SceneContext) error {
 }
 
 func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.Fill(common.BackgroundColor)
+	common.DrawLinenBackground(screen)
 
 	const headerH float32 = 64
-	common.DrawPanel(screen, 0, 0, float32(common.ScreenWidth), headerH, common.HeaderColor, false, nil)
-	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), 1, color.RGBA{255, 255, 255, 14}, false)
-	common.DrawPanel(screen, 0, headerH-3, float32(common.ScreenWidth), 3, common.PrimaryColor, false, nil)
-	for i := 0; i < 4; i++ {
-		alpha := uint8(35 - 7*i)
-		vector.FillRect(screen, 0, headerH+float32(i), float32(common.ScreenWidth), 1, color.RGBA{0, 0, 0, alpha}, false)
-	}
+	common.DrawSceneHeader(screen, headerH)
 
-	s.title.SetSize(32)
-	s.title.DrawEmbossedAutoWithShadow(screen, "Credits", common.ScreenWidth/2, 32, color.RGBA{0, 0, 0, 100}, 1, 1)
+	s.title.SetSize(30)
+	s.title.Draw(screen, "Credits", common.ScreenWidth/2, 32)
 
 	s.backBtn.Draw(screen)
 
@@ -193,22 +186,23 @@ func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) 
 	startY := creditsContentStartY - int(s.scrollY)
 	for i, cl := range s.contentLines {
 		y := startY + i*s.lineHeight
-		if y < 60 || y > common.ScreenHeight {
+		if y < 78 || y > common.ScreenHeight {
 			continue
 		}
 		switch cl.kind {
 		case creditTitle:
 			s.title.SetSize(28)
-			s.title.DrawEmbossedAutoWithShadow(screen, cl.text, cx, y, color.RGBA{0, 0, 0, 80}, 1, 1)
+			s.title.Draw(screen, cl.text, cx, y)
 		case creditSection:
+			s.section.SetColor(common.AccentColor)
 			s.section.SetSize(20)
-			s.section.DrawEmbossedAutoWithShadow(screen, cl.text, cx, y, color.RGBA{0, 0, 0, 80}, 1, 1)
+			s.section.Draw(screen, cl.text, cx, y)
 		case creditItem:
 			s.item.SetSize(18)
-			s.item.DrawEmbossedAutoWithShadow(screen, "• "+cl.text, cx, y, color.RGBA{0, 0, 0, 80}, 1, 1)
+			s.item.Draw(screen, "• "+cl.text, cx, y)
 		default:
 			s.body.SetSize(20)
-			s.body.DrawEmbossedAutoWithShadow(screen, cl.text, cx, y, color.RGBA{0, 0, 0, 80}, 1, 1)
+			s.body.Draw(screen, cl.text, cx, y)
 		}
 	}
 
@@ -226,7 +220,7 @@ func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) 
 			ebiten.SetCursorShape(ebiten.CursorShapePointer)
 		}
 
-		vector.FillRect(screen, barX, barY, barW, barH, color.RGBA{255, 255, 255, 30}, true)
+		vector.FillRect(screen, barX, barY, barW, barH, common.BorderColor, true)
 		thumbColor := common.PrimaryColor
 		if s.isDragging {
 			thumbColor = common.PrimaryHoverColor

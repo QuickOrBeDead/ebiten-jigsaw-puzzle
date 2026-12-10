@@ -1,10 +1,7 @@
 package home
 
 import (
-	"image/color"
-
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -23,14 +20,16 @@ type HomeScene struct {
 func NewHomeScene(context *common.SceneContext) *HomeScene {
 	text := common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 40, etxt.Center)
 
-	gapY := float32(20)
+	gapY := float32(16)
+	startX := (float32(common.ScreenWidth) - 284) / 2
+	topY := float32(235)
 
-	startX := (float32(common.ScreenWidth) - 260) / 2
-
-	topY := float32(170)
-
-	btnOpts := []common.ButtonOptFunc{
-		common.ButtonOption.WithFontSize(24),
+	primaryBtnOpts := []common.ButtonOptFunc{
+		common.ButtonOption.WithFontSize(22),
+		common.ButtonOption.WithFontColor(common.PrimaryTextColor),
+	}
+	secondaryBtnOpts := []common.ButtonOptFunc{
+		common.ButtonOption.WithFontSize(20),
 		common.ButtonOption.WithFontColor(common.BodyTextColor),
 	}
 
@@ -41,7 +40,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeBig,
 			startX, topY,
 			"Play",
-			append(btnOpts,
+			append(primaryBtnOpts,
 				common.ButtonOption.WithOnClick(func() {
 					context.SceneManager.SetScene("startGame")
 				}),
@@ -51,7 +50,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeBig,
 			startX, topY+(60+gapY)*1,
 			"How to Play",
-			append(btnOpts,
+			append(secondaryBtnOpts,
 				common.ButtonOption.WithOnClick(func() {
 					context.SceneManager.SetScene("howToPlay")
 				}),
@@ -61,7 +60,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeBig,
 			startX, topY+(60+gapY)*2,
 			"Settings",
-			append(btnOpts,
+			append(secondaryBtnOpts,
 				common.ButtonOption.WithOnClick(func() {
 					context.SceneManager.SetScene("settings")
 				}),
@@ -71,7 +70,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeBig,
 			startX, topY+(60+gapY)*3,
 			"Credits",
-			append(btnOpts,
+			append(secondaryBtnOpts,
 				common.ButtonOption.WithOnClick(func() {
 					context.SceneManager.SetScene("credits")
 				}),
@@ -81,34 +80,33 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeBig,
 			startX, topY+(60+gapY)*4,
 			"Quit",
-			btnOpts...,
+			secondaryBtnOpts...,
 		),
 	}
 }
 
 func drawBackground(text *common.TextRenderer) *ebiten.Image {
 	background := ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
-	background.Fill(common.BackgroundColor)
+	common.DrawLinenBackground(background)
 
-	const headerH float32 = 120
-	common.DrawPanel(background, 0, 0, float32(common.ScreenWidth), headerH, common.HeaderColor, false, nil)
+	const cardW float32 = 440
+	const cardH float32 = 580
+	cardX := (float32(common.ScreenWidth) - cardW) / 2
+	cardY := (float32(common.ScreenHeight) - cardH) / 2
 
-	vector.FillRect(background, 0, 0, float32(common.ScreenWidth), 1, color.RGBA{255, 255, 255, 14}, false)
-
-	common.DrawPanel(background, 0, headerH-3, float32(common.ScreenWidth), 3, common.PrimaryColor, false, nil)
-
-	for i := 0; i < 4; i++ {
-		alpha := uint8(35 - 7*i)
-		vector.FillRect(background, 0, headerH+float32(i), float32(common.ScreenWidth), 1, color.RGBA{0, 0, 0, alpha}, false)
-	}
+	common.DrawRoundedShadow(background, cardX, cardY, cardW, cardH, 18, common.ShadowColorDark, 0, 6)
+	common.DrawRoundedPanel(background, cardX, cardY, cardW, cardH, 18, common.SurfaceColor, true, common.BorderColor)
 
 	text.SetColor(common.TitleColor)
 	text.SetSize(42)
-	text.DrawEmbossedAutoWithShadow(background, "Jigsaw Puzzle", common.ScreenWidth/2, 50, color.RGBA{0, 0, 0, 100}, 2, 2)
+	text.SetAlign(etxt.Center)
+	text.Draw(background, "Jigsaw Puzzle", common.ScreenWidth/2, int(cardY+78))
 
 	text.SetColor(common.MutedTextColor)
-	text.SetSize(20)
-	text.DrawEmbossedHozCenterWithShadow(background, "Choose an option to get started", 100, color.RGBA{0, 0, 0, 80}, 1, 1)
+	text.SetSize(16)
+	text.SetAlign(etxt.Center)
+	text.Draw(background, "Unwind with a quiet puzzle on the table", common.ScreenWidth/2, int(cardY+118))
+
 	return background
 }
 

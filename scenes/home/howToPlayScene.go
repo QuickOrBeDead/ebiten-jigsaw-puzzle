@@ -1,10 +1,7 @@
 package home
 
 import (
-	"image/color"
-
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -18,13 +15,13 @@ type HowToPlayScene struct {
 
 func NewHowToPlayScene(context *common.SceneContext) *HowToPlayScene {
 	return &HowToPlayScene{
-		title: common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 36, etxt.Center),
-		body:  common.NewTextRenderer(common.RobotoRegularFontName, common.BodyTextColor, 24, etxt.Center),
+		title: common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
+		body:  common.NewTextRenderer(common.RobotoRegularFontName, common.BodyTextColor, 20, etxt.Left),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
 			20, 12,
 			"Back",
-			common.ButtonOption.WithFontSize(18),
+			common.ButtonOption.WithFontSize(17),
 			common.ButtonOption.WithFontColor(common.BodyTextColor),
 			common.ButtonOption.WithOnClick(func() {
 				context.SceneManager.SetScene("home")
@@ -39,19 +36,21 @@ func (s *HowToPlayScene) Update(context *common.SceneContext) error {
 }
 
 func (s *HowToPlayScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.Fill(common.BackgroundColor)
+	common.DrawLinenBackground(screen)
 
 	const headerH float32 = 64
-	common.DrawPanel(screen, 0, 0, float32(common.ScreenWidth), headerH, common.HeaderColor, false, nil)
-	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), 1, common.BackgroundColor, false)
-	common.DrawPanel(screen, 0, headerH-3, float32(common.ScreenWidth), 3, common.PrimaryColor, false, nil)
+	common.DrawSceneHeader(screen, headerH)
 
-	s.title.DrawEmbossedAutoWithShadow(screen, "How to Play", common.ScreenWidth/2, 32, color.RGBA{0, 0, 0, 100}, 1, 1)
-
+	s.title.SetAlign(etxt.Center)
+	s.title.Draw(screen, "How to Play", common.ScreenWidth/2, 32)
 	s.backBtn.Draw(screen)
 
-	s.body.SetSize(24)
-	s.body.SetAlign(etxt.Center)
+	const cardW float32 = 760
+	const cardH float32 = 470
+	cardX := (float32(common.ScreenWidth) - cardW) / 2
+	cardY := float32(120)
+	common.DrawRoundedShadow(screen, cardX, cardY, cardW, cardH, 16, common.ShadowColorDark, 0, 5)
+	common.DrawRoundedPanel(screen, cardX, cardY, cardW, cardH, 16, common.SurfaceColor, true, common.BorderColor)
 
 	lines := []string{
 		"1. Click \"Play\" on the main menu to browse puzzle images.",
@@ -61,15 +60,23 @@ func (s *HowToPlayScene) Draw(screen *ebiten.Image, context *common.SceneContext
 		"5. Pieces snap together when placed correctly.",
 		"",
 		"Tips:",
-		"- Use the \"Image\" toggle to preview the full picture.",
-		"- Use the \"Ghost\" toggle to overlay a faded reference image.",
-		"- The progress bar shows completion percentage.",
+		"• Use the \"Image\" toggle to preview the full picture.",
+		"• Use the \"Ghost\" toggle to overlay a faded reference image.",
+		"• The progress bar shows completion percentage.",
 	}
 
-	y := 100
-	cx := common.ScreenWidth / 2
-	for _, line := range lines {
-		s.body.DrawEmbossedAutoWithShadow(screen, line, cx, y, color.RGBA{0, 0, 0, 80}, 1, 1)
-		y += 36
+	y := int(cardY) + 48
+	textX := int(cardX) + 44
+	for i, line := range lines {
+		if i == 6 {
+			s.body.SetColor(common.AccentColor)
+			s.body.SetSize(20)
+		} else {
+			s.body.SetColor(common.BodyTextColor)
+			s.body.SetSize(19)
+		}
+		s.body.SetAlign(etxt.Left)
+		s.body.Draw(screen, line, textX, y)
+		y += 38
 	}
 }
