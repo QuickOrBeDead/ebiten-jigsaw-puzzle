@@ -133,26 +133,13 @@ func (b *Button) Draw(screen *ebiten.Image) {
 	cx := int(b.X) + int(b.width/2) + int(b.cornerRadius)
 	cy := int(b.Y) + int(b.height/2)
 	if b.pressed {
-		cy += 2
+		cy += 1
 	}
-	b.text.DrawEmbossedAutoWithShadow(screen, b.Label, cx, cy, color.RGBA{0, 0, 0, 70}, 1, 1)
+	b.text.Draw(screen, b.Label, cx, cy)
 }
 
-func (b *Button) DrawTest(screen *ebiten.Image, isActive, hovered, pressed bool, x, y float64) {
-	img := b.currentImg(isActive, hovered, pressed)
-	if img == nil {
-		return
-	}
-	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(x, y)
-	screen.DrawImage(img, op)
-
-	cx := int(x) + int(b.width/2) + int(b.cornerRadius)
-	cy := int(y) + int(b.height/2)
-	if pressed {
-		cy += 2
-	}
-	b.text.DrawEmbossedAutoWithShadow(screen, b.Label, cx, cy, color.RGBA{0, 0, 0, 70}, 1, 1)
+func (b *Button) Width() float32 {
+	return b.width + 2*b.cornerRadius
 }
 
 func (b *Button) Height() float32 {

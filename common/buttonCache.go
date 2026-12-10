@@ -3,7 +3,6 @@ package common
 import (
 	"image"
 	"image/color"
-	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -62,7 +61,9 @@ var buttonColorDefs = map[ButtonColor]buttonColorDef{
 		color:       SecondaryButtonColor,
 		hoverColor:  SecondaryButtonHoverColor,
 		activeColor: SecondaryButtonActiveColor,
-		shadowColor: ShadowColorDark,
+		shadowColor: ShadowColor,
+		borderColor: BorderColor,
+		borderWidth: 1.5,
 	},
 }
 
@@ -116,35 +117,32 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 	b.ids[key] = newId
 	b.index++
 
-	cornerRadius := height / 2
+	cornerRadius := float32(10)
+	if btnSize == ButtonSizeBig {
+		cornerRadius = 12
+	}
 	r := cornerRadius
+	totalW := width + 2*r
 
-	path := &vector.Path{}
-	path.MoveTo(r, height)
-	path.Arc(r, height/2, r, -math.Pi*1.5, -math.Pi*0.5, vector.Clockwise)
-	path.LineTo(r, 0)
-	path.LineTo(width+r, 0)
-	path.Arc(width+r, height/2, r, -math.Pi*0.5, math.Pi*0.5, vector.Clockwise)
-	path.LineTo(width+r, height)
-	path.Close()
+	path := RoundedRectPath(1, 1, totalW-2, height-2, r)
 
-	hitMask := CreateHitMask(int(width+2*r), int(height), path, false)
+	hitMask := CreateHitMask(int(totalW), int(height), path, false)
 
-	imgW := int(width + 2*r + 7)
-	imgH := int(height + 7)
+	imgW := int(totalW + 4)
+	imgH := int(height + 6)
 
 	createImg := func(hovered, pressed bool, baseColor color.RGBA, isActive bool) *ebiten.Image {
 		img := ebiten.NewImage(imgW, imgH)
 		maxOff := btnShadowOffset(pressed)
-		baseAlpha := 35.0
+		baseAlpha := 24.0
 		if pressed {
-			baseAlpha = 15
+			baseAlpha = 10
 		}
 		for j := 1; j <= maxOff; j++ {
 			alpha := uint8(baseAlpha / (1.0 + float64(j)/float64(maxOff)))
 			off := float32(j)
 			c := color.RGBA{shadowClr.R, shadowClr.G, shadowClr.B, alpha}
-			StrokePathWithColor(img, path, off, off, 2, c, true)
+			FillPathWithColor(img, path, 0, off, c, true)
 		}
 		stateImg := ebiten.NewImage(imgW, imgH)
 		stateImg.DrawImage(img, nil)
@@ -158,11 +156,11 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 
 		resultImg := ebiten.NewImage(imgW, imgH)
 		resultImg.DrawImage(stateImg, nil)
-		if borderWidth > 0 {
+		if borderWidth > 0 && !isActive {
 			StrokePathWithColor(resultImg, path, 0, 0, borderWidth, borderClr, true)
 		}
 		if isActive {
-			StrokePathWithColor(resultImg, path, 0, 0, 2, color.RGBA{100, 200, 255, 100}, true)
+			StrokePathWithColor(resultImg, path, 0, 0, 2, PrimaryColor, true)
 		}
 		return resultImg
 	}
@@ -203,7 +201,7 @@ func getColor(buttonColor, hoverColor color.RGBA, isHovered bool) color.RGBA {
 
 func btnShadowOffset(isPressed bool) int {
 	if isPressed {
-		return 2
+		return 1
 	}
-	return 7
+	return 4
 }
