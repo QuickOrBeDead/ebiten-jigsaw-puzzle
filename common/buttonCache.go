@@ -21,6 +21,7 @@ type ButtonColor int
 const (
 	ButtonColorPrimary ButtonColor = iota
 	ButtonColorSecondary
+	ButtonColorGold
 )
 
 type ButtonType int
@@ -36,12 +37,15 @@ type buttonSizeDef struct {
 }
 
 type buttonColorDef struct {
-	color       color.RGBA
-	hoverColor  color.RGBA
-	activeColor color.RGBA
-	shadowColor color.RGBA
-	borderColor color.RGBA
-	borderWidth float32
+	color             color.RGBA
+	bottomColor       color.RGBA
+	hoverColor        color.RGBA
+	hoverBottomColor  color.RGBA
+	activeColor       color.RGBA
+	activeBottomColor color.RGBA
+	shadowColor       color.RGBA
+	borderColor       color.RGBA
+	borderWidth       float32
 }
 
 var buttonSizeDefs = map[ButtonSize]buttonSizeDef{
@@ -64,6 +68,17 @@ var buttonColorDefs = map[ButtonColor]buttonColorDef{
 		shadowColor: ShadowColor,
 		borderColor: BorderColor,
 		borderWidth: 1.5,
+	},
+	ButtonColorGold: {
+		color:             color.RGBA{R: 246, G: 195, B: 88, A: 255},
+		bottomColor:       color.RGBA{R: 186, G: 116, B: 26, A: 255},
+		hoverColor:        color.RGBA{R: 255, G: 212, B: 108, A: 255},
+		hoverBottomColor:  color.RGBA{R: 212, G: 140, B: 40, A: 255},
+		activeColor:       color.RGBA{R: 217, G: 146, B: 43, A: 255},
+		activeBottomColor: color.RGBA{R: 158, G: 95, B: 18, A: 255},
+		shadowColor:       ShadowColor,
+		borderColor:       color.RGBA{R: 122, G: 72, B: 16, A: 255},
+		borderWidth:       1.5,
 	},
 }
 
@@ -148,7 +163,15 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 		stateImg.DrawImage(img, nil)
 		col := getColor(baseColor, clr.hoverColor, hovered)
 
-		if b.drawButtonBevel {
+		if clr.bottomColor.A > 0 {
+			botCol := clr.bottomColor
+			if pressed {
+				botCol = clr.activeBottomColor
+			} else if hovered {
+				botCol = clr.hoverBottomColor
+			}
+			DrawGradientRoundedPanel(stateImg, 1, 1, totalW-2, height-2, r, col, botCol, 0, nil, false)
+		} else if b.drawButtonBevel {
 			drawButtonBevel(stateImg, 0, 0, width, height, cornerRadius, col, pressed, DefaultButtonShaderConfig)
 		} else {
 			FillPathWithColor(stateImg, path, 0, 0, col, true)
