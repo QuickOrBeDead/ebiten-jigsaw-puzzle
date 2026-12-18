@@ -139,7 +139,8 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 
 	bg := buildGalleryBackground()
 
-	tapeImg := ebiten.NewImage(59, 18)
+	tapeImg := ebiten.NewImage(61, 21)
+	common.DrawRoundedPanel(tapeImg, 2.5, 3.5, 55, 14, 2, color.NRGBA{R: 20, G: 12, B: 6, A: 48}, 0, nil, false)
 	common.DrawRoundedPanel(tapeImg, 2, 2, 55, 14, 2, color.NRGBA{R: 246, G: 215, B: 148, A: 143}, 1, color.NRGBA{R: 122, G: 72, B: 16, A: 60}, false)
 
 	s := &StartGameScene{
