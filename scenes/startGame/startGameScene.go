@@ -67,11 +67,14 @@ type StartGameScene struct {
 	gameImage  *common.GameImage
 	text       *common.TextRenderer
 	backBtn    *common.Button
-	background *ebiten.Image
-	tapeImg    *ebiten.Image
-	haloImg    *ebiten.Image
-	haloW      float32
-	haloH      float32
+	background  *ebiten.Image
+	tapeImg     *ebiten.Image
+	haloImg     *ebiten.Image
+	haloW       float32
+	haloH       float32
+	nextHaloImg *ebiten.Image
+	nextHaloW   float32
+	nextHaloH   float32
 }
 
 const (
@@ -417,10 +420,37 @@ func (s *StartGameScene) layoutGrid() {
 	}
 }
 
+func (s *StartGameScene) currentCategoryIdx() int {
+	slot := common.ActiveSave()
+	if slot == nil {
+		return -1
+	}
+	for _, c := range s.allCards {
+		unlocked := slot.IsPuzzleUnlocked(c.globalIdx, s.keys)
+		var prog common.PuzzleProgress
+		if slot.Puzzles != nil {
+			prog = slot.Puzzles[c.key]
+		}
+		if unlocked && !prog.Completed {
+			for ci, cat := range s.categories {
+				if cat == c.category {
+					return ci
+				}
+			}
+		}
+	}
+	return -1
+}
+
 func (s *StartGameScene) Init() {
 	for _, c := range s.allCards {
 		c.hovered = false
 	}
+	if ci := s.currentCategoryIdx(); ci >= 0 {
+		s.setCategory(ci)
+		return
+	}
+	s.setCategory(0)
 }
 
 func (s *StartGameScene) Update(context *common.SceneContext) error {
@@ -602,6 +632,18 @@ func (s *StartGameScene) drawCategoryBar(screen *ebiten.Image) {
 		s.prevBtn.Draw(screen)
 	}
 	if s.catIdx+1 < len(s.categories) {
+		if ci := s.currentCategoryIdx(); ci > s.catIdx {
+			const haloPad float32 = 16
+			bw, bh := s.nextBtn.Width(), s.nextBtn.Height()
+			if s.nextHaloImg == nil || s.nextHaloW != bw || s.nextHaloH != bh {
+				s.nextHaloImg = buildRoundedHalo(bw, bh, 10, haloPad)
+				s.nextHaloW = bw
+				s.nextHaloH = bh
+			}
+			var haloOpt ebiten.DrawImageOptions
+			haloOpt.GeoM.Translate(float64(s.nextBtn.X-haloPad), float64(s.nextBtn.Y-haloPad))
+			screen.DrawImage(s.nextHaloImg, &haloOpt)
+		}
 		s.nextBtn.Draw(screen)
 	}
 }
@@ -622,7 +664,7 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 		cardY -= 3
 		const haloPad float32 = 22
 		if s.haloImg == nil || s.haloW != c.w || s.haloH != c.h {
-			s.haloImg = buildCardHalo(c.w, c.h, haloPad)
+			s.haloImg = buildRoundedHalo(c.w, c.h, 13, haloPad)
 			s.haloW = c.w
 			s.haloH = c.h
 		}
@@ -750,23 +792,23 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 	s.text.Draw(screen, formatPoints(prog.BestScore)+" pts", int(c.x+c.w-10), int(starY))
 }
 
-func buildCardHalo(w, h, pad float32) *ebiten.Image {
+func buildRoundedHalo(w, h, r, pad float32) *ebiten.Image {
 	imgW := int(w + 2*pad)
 	imgH := int(h + 2*pad)
 	rgba := image.NewRGBA(image.Rect(0, 0, imgW, imgH))
 
-	const r = 13.0
+	rad := float64(r)
 	cx := float64(w)/2 + float64(pad)
 	cy := float64(h)/2 + float64(pad)
-	halfW := float64(w)/2 - r
-	halfH := float64(h)/2 - r
+	halfW := float64(w)/2 - rad
+	halfH := float64(h)/2 - rad
 	maxD := float64(pad)
 
 	for y := 0; y < imgH; y++ {
 		dy := math.Abs(float64(y)+0.5-cy) - halfH
 		for x := 0; x < imgW; x++ {
 			dx := math.Abs(float64(x)+0.5-cx) - halfW
-			dist := math.Hypot(math.Max(dx, 0), math.Max(dy, 0)) + math.Min(math.Max(dx, dy), 0) - r
+			dist := math.Hypot(math.Max(dx, 0), math.Max(dy, 0)) + math.Min(math.Max(dx, dy), 0) - rad
 
 			var alpha float64
 			if dist <= 0 {
