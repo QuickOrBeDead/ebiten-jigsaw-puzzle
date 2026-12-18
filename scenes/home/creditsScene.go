@@ -72,9 +72,6 @@ func NewCreditsScene(context *common.SceneContext) *CreditsScene {
 		newLine(creditSection, "Sound Effects"),
 		newLine(creditItem, "Interface Sounds Starter Pack by p0ss (opengameart.org) – CC-BY-SA 3.0"),
 		newLine(creditItem, "Well Done by qubodup (opengameart.org) – CC0"),
-		newLine(creditBlank, ""),
-		newLine(creditSection, "Music"),
-		newLine(creditItem, "Nocturne Op. 9 No. 2 by Frédéric Chopin – Performed by Peter Johnston – CC0 (musopen.org)"),
 	}
 
 	return &CreditsScene{

@@ -52,6 +52,7 @@ type Button struct {
 	pressed      bool
 	hovered      bool
 	clicked      bool
+	dirty        bool
 	isToggle     bool
 	isActive     bool
 	borderColor  color.RGBA
@@ -136,6 +137,20 @@ func (b *Button) Draw(screen *ebiten.Image) {
 		cy += 1
 	}
 	b.text.Draw(screen, b.Label, cx, cy)
+	b.dirty = false
+}
+
+func (b *Button) Bounds() image.Rectangle {
+	isActive := b.btnType == ButtonTypeToggle && b.isActive
+	if img := b.currentImg(isActive, b.hovered, b.pressed); img != nil {
+		bounds := img.Bounds()
+		return image.Rect(int(b.X), int(b.Y), int(b.X)+bounds.Dx(), int(b.Y)+bounds.Dy())
+	}
+	return image.Rect(int(b.X), int(b.Y), int(b.X+b.Width()), int(b.Y+b.Height()))
+}
+
+func (b *Button) IsDirty() bool {
+	return b.dirty
 }
 
 func (b *Button) Width() float32 {
@@ -150,7 +165,11 @@ func (b *Button) Clicked() bool {
 	return b.clicked
 }
 
-func (b *Button) Update(context *SceneContext) {
+func (b *Button) Update(context *SceneContext) bool {
+	prevHovered := b.hovered
+	prevPressed := b.pressed
+	prevActive := b.isActive
+
 	b.clicked = false
 	b.hovered = b.isHovered()
 
@@ -178,6 +197,12 @@ func (b *Button) Update(context *SceneContext) {
 		}
 		b.pressed = false
 	}
+
+	changed := b.hovered != prevHovered || b.pressed != prevPressed || b.isActive != prevActive
+	if changed {
+		b.dirty = true
+	}
+	return changed
 }
 
 func (b *Button) Reset() {

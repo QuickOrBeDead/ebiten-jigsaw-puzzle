@@ -44,6 +44,7 @@ func (s *SceneManager) AddScene(name string, newSceneFunc func(*SceneContext) Sc
 
 func (s *SceneManager) SetScene(name string) {
 	if scene, ok := s.scenes[name]; ok {
+		SetIdleMode(false)
 		s.current = scene
 		if initable, ok := scene.(InitableScene); ok {
 			initable.Init()

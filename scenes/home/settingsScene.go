@@ -10,13 +10,11 @@ import (
 )
 
 type SettingsScene struct {
-	backBtn        *common.Button
-	title          *common.TextRenderer
-	body           *common.TextRenderer
-	sfxSlider      *common.Slider
-	musicSlider    *common.Slider
-	prevSFXValue   int
-	prevMusicValue int
+	backBtn      *common.Button
+	title        *common.TextRenderer
+	body         *common.TextRenderer
+	sfxSlider    *common.Slider
+	prevSFXValue int
 }
 
 func NewSettingsScene(context *common.SceneContext) *SettingsScene {
@@ -26,8 +24,6 @@ func NewSettingsScene(context *common.SceneContext) *SettingsScene {
 	sliderX := cardX + 55
 	sfxSlider := common.NewSlider(sliderX, 240, 300, 40, 0, 100, 1)
 	sfxSlider.Value = int(settings.SFXVolume * 100)
-	musicSlider := common.NewSlider(sliderX, 325, 300, 40, 0, 100, 1)
-	musicSlider.Value = int(settings.MusicVolume * 100)
 
 	return &SettingsScene{
 		title: common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center),
@@ -42,10 +38,8 @@ func NewSettingsScene(context *common.SceneContext) *SettingsScene {
 				context.SceneManager.SetScene("home")
 			}),
 		),
-		sfxSlider:      sfxSlider,
-		musicSlider:    musicSlider,
-		prevSFXValue:   sfxSlider.Value,
-		prevMusicValue: musicSlider.Value,
+		sfxSlider:    sfxSlider,
+		prevSFXValue: sfxSlider.Value,
 	}
 }
 
@@ -59,17 +53,6 @@ func (s *SettingsScene) Update(context *common.SceneContext) error {
 			common.AudioManager.SetSFXVolume(vol)
 		}
 		common.GetSettings().SFXVolume = vol
-		common.SaveSettings()
-	}
-
-	s.musicSlider.Update()
-	if s.musicSlider.Value != s.prevMusicValue {
-		s.prevMusicValue = s.musicSlider.Value
-		vol := float64(s.musicSlider.Value) / 100.0
-		if common.AudioManager != nil {
-			common.AudioManager.SetMusicVolume(vol)
-		}
-		common.GetSettings().MusicVolume = vol
 		common.SaveSettings()
 	}
 
@@ -87,7 +70,7 @@ func (s *SettingsScene) Draw(screen *ebiten.Image, context *common.SceneContext)
 	s.backBtn.Draw(screen)
 
 	const cardW float32 = 460
-	const cardH float32 = 250
+	const cardH float32 = 170
 	cardX := (float32(common.ScreenWidth) - cardW) / 2
 	cardY := float32(150)
 	common.DrawRoundedShadow(screen, cardX, cardY, cardW, cardH, 16, common.ShadowColorDark, 0, 5)
@@ -107,10 +90,4 @@ func (s *SettingsScene) Draw(screen *ebiten.Image, context *common.SceneContext)
 	s.sfxSlider.Draw(screen)
 	s.body.SetColor(common.MutedTextColor)
 	s.body.Draw(screen, fmt.Sprintf("%d%%", s.sfxSlider.Value), sliderX+314, 260)
-
-	s.body.SetColor(common.BodyTextColor)
-	s.body.Draw(screen, "Music Volume", sliderX, 307)
-	s.musicSlider.Draw(screen)
-	s.body.SetColor(common.MutedTextColor)
-	s.body.Draw(screen, fmt.Sprintf("%d%%", s.musicSlider.Value), sliderX+314, 345)
 }

@@ -7,6 +7,7 @@ import (
 type GameImage struct {
 	image      *ebiten.Image
 	name       string
+	puzzleKey  string
 	pieceCount int
 }
 
@@ -37,4 +38,12 @@ func (g *GameImage) SetPieceCount(count int) {
 
 func (g *GameImage) GetPieceCount() int {
 	return g.pieceCount
+}
+
+func (g *GameImage) SetPuzzleKey(key string) {
+	g.puzzleKey = key
+}
+
+func (g *GameImage) GetPuzzleKey() string {
+	return g.puzzleKey
 }

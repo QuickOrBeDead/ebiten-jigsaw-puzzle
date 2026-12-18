@@ -6,6 +6,7 @@ import (
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/scenes/game"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/scenes/home"
+	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/scenes/saves"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/scenes/startGame"
 )
 
@@ -16,10 +17,10 @@ type Game struct {
 
 func (g *Game) init() {
 	common.AudioManager = common.NewAudioManager()
-	common.AudioManager.StartMusicFromFile("music")
 
 	gameImage := common.NewGameImage()
 	g.SceneManager.AddScene("home", func(ctx *common.SceneContext) common.Scene { return home.NewHomeScene(ctx) })
+	g.SceneManager.AddScene("saveSlots", func(ctx *common.SceneContext) common.Scene { return saves.NewSaveSlotsScene(ctx) })
 	g.SceneManager.AddScene("startGame", func(ctx *common.SceneContext) common.Scene { return startGame.NewStartGameScene(gameImage, ctx) })
 	g.SceneManager.AddScene("game", func(ctx *common.SceneContext) common.Scene { return game.NewGameScene(gameImage) })
 	g.SceneManager.AddScene("howToPlay", func(ctx *common.SceneContext) common.Scene { return home.NewHowToPlayScene(ctx) })
@@ -35,6 +36,7 @@ func (g *Game) Update() error {
 		g.initialized = true
 	}
 
+	updateFPS()
 	return g.SceneManager.Update()
 }
 
@@ -47,12 +49,13 @@ func (g *Game) Layout(_, _ int) (int, int) { return common.ScreenWidth, common.S
 func main() {
 	ebiten.SetWindowSize(common.ScreenWidth, common.ScreenHeight)
 	ebiten.SetWindowTitle("Jigsaw Puzzle")
+	ebiten.SetRunnableOnUnfocused(false)
 
 	game := &Game{
 		SceneManager: common.NewSceneManager(),
 	}
 
-	if err := ebiten.RunGame(game); err != nil {
+	if err := ebiten.RunGame(wrapGame(game)); err != nil {
 		panic(err)
 	}
 }

@@ -42,7 +42,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			"Play",
 			append(primaryBtnOpts,
 				common.ButtonOption.WithOnClick(func() {
-					context.SceneManager.SetScene("startGame")
+					context.SceneManager.SetScene("saveSlots")
 				}),
 			)...,
 		),

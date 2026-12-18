@@ -43,7 +43,7 @@ func NewPuzzle(pieces []*piece.Piece, groups []*piece.PieceGroup, rows, cols int
 	}
 }
 
-func (puz *Puzzle) SetPieceBeingDragged(mx, my int) {
+func (puz *Puzzle) SetPieceBeingDragged(mx, my int) bool {
 	for i := len(puz.groupSlice) - 1; i >= 0; i-- {
 		g := puz.groupSlice[i]
 		if g.Contains(mx, my) {
@@ -53,16 +53,19 @@ func (puz *Puzzle) SetPieceBeingDragged(mx, my int) {
 
 			puz.groupSlice[len(puz.groupSlice)-1] = g
 			puz.cacheValid = false
-			return
+			return true
 		}
 	}
+	return false
 }
 
-func (puz *Puzzle) MoveDraggedPiece(mx, my int) {
+func (puz *Puzzle) MoveDraggedPiece(mx, my int) bool {
 	if puz.activeGroup > 0 {
 		ag := puz.groupsMap[puz.activeGroup]
 		ag.ChangePosition(mx, my)
+		return true
 	}
+	return false
 }
 
 func (puz *Puzzle) HandleDraggedPieceSnapping(mx, my int) {

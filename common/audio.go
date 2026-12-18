@@ -24,22 +24,18 @@ const (
 )
 
 type audioManager struct {
-	context     *audio.Context
-	sfxVolume   float64
-	musicVolume float64
-	musicPlayer *audio.Player
-	sfxPlayers  []*audio.Player
-	soundData   map[Sound][]byte
+	context    *audio.Context
+	sfxVolume  float64
+	sfxPlayers []*audio.Player
+	soundData  map[Sound][]byte
 }
 
 func NewAudioManager() *audioManager {
 	s := GetSettings()
 	am := &audioManager{
-		context:   audio.NewContext(audioSampleRate),
 		sfxVolume: s.SFXVolume,
 		soundData: make(map[Sound][]byte),
 	}
-	am.SetMusicVolume(s.MusicVolume)
 	am.loadSounds()
 	return am
 }
@@ -92,21 +88,7 @@ func (am *audioManager) SetSFXVolume(v float64) {
 	am.sfxVolume = v
 }
 
-func (am *audioManager) SetMusicVolume(v float64) {
-	if v < 0 {
-		v = 0
-	}
-	if v > 1 {
-		v = 1
-	}
-	am.musicVolume = v / 15
-	if am.musicPlayer != nil {
-		am.musicPlayer.SetVolume(am.musicVolume)
-	}
-}
-
-func (am *audioManager) SFXVolume() float64   { return am.sfxVolume }
-func (am *audioManager) MusicVolume() float64 { return am.musicVolume }
+func (am *audioManager) SFXVolume() float64 { return am.sfxVolume }
 
 func (am *audioManager) Play(sound Sound) {
 	data, ok := am.soundData[sound]
@@ -119,6 +101,9 @@ func (am *audioManager) Play(sound Sound) {
 		return
 	}
 
+	if am.context == nil {
+		am.context = audio.NewContext(audioSampleRate)
+	}
 	player, err := am.context.NewPlayerF32(stream)
 	if err != nil {
 		return
@@ -139,56 +124,3 @@ func (am *audioManager) PlayClick()    { am.Play(SoundClick) }
 func (am *audioManager) PlayDrop()     { am.Play(SoundDrop) }
 func (am *audioManager) PlaySnap()     { am.Play(SoundSnap) }
 func (am *audioManager) PlayComplete() { am.Play(SoundComplete) }
-
-func (am *audioManager) StartMusic(data []byte) {
-	if am.musicPlayer != nil {
-		am.musicPlayer.Close()
-		am.musicPlayer = nil
-	}
-
-	if len(data) == 0 {
-		return
-	}
-
-	r := bytes.NewReader(data)
-	var stream io.ReadSeeker
-	var length int64
-	if isOGG(data) {
-		s, err := vorbis.DecodeF32(r)
-		if err != nil {
-			return
-		}
-		stream = s
-		length = s.Length()
-	} else {
-		s, err := wav.DecodeF32(r)
-		if err != nil {
-			return
-		}
-		stream = s
-		length = s.Length()
-	}
-
-	loop := audio.NewInfiniteLoopF32(stream, length)
-	player, err := am.context.NewPlayerF32(loop)
-	if err != nil {
-		return
-	}
-	player.SetVolume(am.musicVolume)
-	player.Play()
-	am.musicPlayer = player
-}
-
-func (am *audioManager) StopMusic() {
-	if am.musicPlayer != nil {
-		am.musicPlayer.Close()
-		am.musicPlayer = nil
-	}
-}
-
-func (am *audioManager) StartMusicFromFile(name string) {
-	data := loadAudioFile(name)
-	if len(data) > 0 {
-		am.StartMusic(data)
-	}
-}

@@ -138,6 +138,18 @@ func DrawLinenBackground(target *ebiten.Image) {
 	}
 }
 
+// DrawWoodBackground fills target with the warm wooden tabletop background used in the game scene.
+func DrawWoodBackground(target *ebiten.Image) {
+	target.Fill(color.RGBA{R: 158, G: 111, B: 67, A: 255}) // #9E6F43
+	w := float32(target.Bounds().Dx())
+	h := float32(target.Bounds().Dy())
+	lineColor := color.RGBA{R: 6, G: 3, B: 1, A: 16} // #5A3418
+	const step float32 = 24
+	for x := step; x < w; x += step {
+		vector.FillRect(target, x, 0, 3, h, lineColor, false)
+	}
+}
+
 // DrawSceneHeader draws a clean, flat oak header bar with a subtle bottom border.
 func DrawSceneHeader(target *ebiten.Image, height float32) {
 	w := float32(target.Bounds().Dx())
