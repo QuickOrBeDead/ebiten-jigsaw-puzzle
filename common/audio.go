@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"io"
 
-	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/assets"
 	"github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/hajimehoshi/ebiten/v2/audio/vorbis"
 	"github.com/hajimehoshi/ebiten/v2/audio/wav"
@@ -60,7 +59,7 @@ func (am *audioManager) loadSounds() {
 }
 
 func loadAudioFile(name string) []byte {
-	data, err := assets.Assets.ReadFile("audio/" + name + ".ogg")
+	data, err := Resources.LoadBytes("audio/" + name + ".ogg")
 	if err == nil && len(data) > 0 {
 		return data
 	}

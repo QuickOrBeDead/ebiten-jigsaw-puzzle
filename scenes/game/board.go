@@ -1,10 +1,48 @@
 package game
 
 import (
+	"image/color"
+	"math"
+	"time"
+
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
+	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/piece"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
+
+// StepAutoPlay simulates dragging and dropping a piece for deterministic perf testing.
+func (g *GameScene) StepAutoPlay(tick int) {
+	if g.isPuzzleCompleted || g.puzzle == nil {
+		return
+	}
+	phase := tick % 90
+	cx, cy, ok := g.puzzle.FirstPieceCenter()
+	if !ok {
+		return
+	}
+	now := time.Now()
+	switch {
+	case phase == 0:
+		if g.puzzle.SetPieceBeingDragged(cx, cy) {
+			g.frame.MarkDirty()
+		}
+		g.updatePowerMode(now, cx, cy, true)
+	case phase > 0 && phase < 45:
+		angle := float64(phase) * 0.14
+		tx := cx + int(math.Cos(angle)*6)
+		ty := cy + int(math.Sin(angle)*6)
+		if g.puzzle.MoveDraggedPiece(tx, ty) {
+			g.frame.MarkDirty()
+		}
+		g.updatePowerMode(now, tx, ty, true)
+	case phase == 45:
+		if g.handlePieceDrop(cx, cy) {
+			g.frame.MarkDirty()
+		}
+		g.updatePowerMode(now, cx, cy, true)
+	}
+}
 
 func (g *GameScene) updateBoard(mx, my int) bool {
 	hasInput := false
@@ -70,4 +108,33 @@ func (g *GameScene) drawBoard(dst *ebiten.Image) {
 	}
 
 	g.puzzle.Draw(dst)
+
+	if !g.hintUntil.IsZero() {
+		now := time.Now()
+		if now.Before(g.hintUntil) {
+			pulse := 0.5 + 0.5*math.Sin(float64(now.UnixMilli())/160.0)
+			g.drawHintHighlight(dst, g.hintPair[0], pulse)
+			g.drawHintHighlight(dst, g.hintPair[1], pulse)
+		}
+	}
+}
+
+func (g *GameScene) drawHintHighlight(dst *ebiten.Image, p *piece.Piece, pulse float64) {
+	if p == nil {
+		return
+	}
+	x := float32(p.Pos.X) - 3
+	y := float32(p.Pos.Y) - 3
+	w := float32(p.Geo.BoxSize.W) + 6
+	h := float32(p.Geo.BoxSize.H) + 6
+
+	glowA := uint8(70 + 110*pulse)
+	glowColor := color.RGBA{
+		R: uint8(255 * float64(glowA) / 255),
+		G: uint8(212 * float64(glowA) / 255),
+		B: uint8(71 * float64(glowA) / 255),
+		A: glowA,
+	}
+	common.DrawRoundedPanel(dst, x-3, y-3, w+6, h+6, 10, color.RGBA{}, 4, glowColor, true)
+	common.DrawRoundedPanel(dst, x, y, w, h, 8, color.RGBA{}, 2.5, common.TableGoldLit, true)
 }

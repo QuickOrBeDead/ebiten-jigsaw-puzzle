@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "ebitengine-mcp": {
-      "command": "go",
-      "args": ["run", "github.com/sedyh/ebitengine-mcp/cmd/server@v1.1.0"]
-    }
-  }
-}

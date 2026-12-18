@@ -1,26 +1,23 @@
 package startGame
 
 import (
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
-	"io/fs"
 	"math"
 	"path"
-	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 
-	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/assets"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 )
 
@@ -35,6 +32,11 @@ type puzzleMeta struct {
 	Name       string `json:"name"`
 	Category   string `json:"category"`
 	Difficulty string `json:"difficulty"`
+}
+
+type puzzleManifest struct {
+	Categories []string     `json:"categories"`
+	Puzzles    []puzzleMeta `json:"puzzles"`
 }
 
 type imageWithName struct {
@@ -54,27 +56,33 @@ type puzzleCard struct {
 	img        *ebiten.Image
 	x, y, w, h float32
 	hovered    bool
+	dirty      bool
 }
 
 type StartGameScene struct {
-	allCards   []*puzzleCard
-	cards      []*puzzleCard
-	keys       []string
-	categories []string
-	catIdx     int
-	prevBtn    *common.Button
-	nextBtn    *common.Button
-	gameImage  *common.GameImage
-	text       *common.TextRenderer
-	backBtn    *common.Button
-	background  *ebiten.Image
-	tapeImg     *ebiten.Image
-	haloImg     *ebiten.Image
-	haloW       float32
-	haloH       float32
-	nextHaloImg *ebiten.Image
-	nextHaloW   float32
-	nextHaloH   float32
+	allCards      []*puzzleCard
+	cards         []*puzzleCard
+	keys          []string
+	categories    []string
+	catIdx        int
+	prevBtn       *common.Button
+	nextBtn       *common.Button
+	gameImage     *common.GameImage
+	text          *common.TextRenderer
+	backBtn       *common.Button
+	background    *ebiten.Image
+	pageBg        *ebiten.Image
+	frame         common.CachedLayer
+	tapeImg       *ebiten.Image
+	haloImg       *ebiten.Image
+	haloW         float32
+	haloH         float32
+	nextHaloImg   *ebiten.Image
+	nextHaloW     float32
+	nextHaloH     float32
+	lastInputTime time.Time
+	lastMouseX    int
+	lastMouseY    int
 }
 
 const (
@@ -121,23 +129,22 @@ var (
 )
 
 func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext) *StartGameScene {
-	images, err := loadImages(assets.Assets, "pictures")
+	manifest, err := loadPuzzleManifest("pictures")
 	if err != nil {
 		panic(err)
 	}
 
-	allCards := make([]*puzzleCard, 0, len(images))
-	keys := make([]string, 0, len(images))
-	for i, img := range images {
+	allCards := make([]*puzzleCard, 0, len(manifest.Puzzles))
+	keys := make([]string, 0, len(manifest.Puzzles))
+	for i, entry := range manifest.Puzzles {
 		allCards = append(allCards, &puzzleCard{
-			key:        img.key,
-			name:       img.name,
-			category:   img.category,
-			difficulty: img.difficulty,
+			key:        entry.File,
+			name:       entry.Name,
+			category:   entry.Category,
+			difficulty: entry.Difficulty,
 			globalIdx:  i,
-			img:        img.image,
 		})
-		keys = append(keys, img.key)
+		keys = append(keys, entry.File)
 	}
 
 	bg := common.BuildTabletopBackground(common.TabletopProps{
@@ -152,13 +159,16 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 	common.DrawRoundedPanel(tapeImg, 2, 2, 55, 14, 2, color.NRGBA{R: 246, G: 215, B: 148, A: 143}, 1, color.NRGBA{R: 122, G: 72, B: 16, A: 60}, false)
 
 	s := &StartGameScene{
-		allCards:   allCards,
-		keys:       keys,
-		categories: []string{"nature", "animals", "art", "food"},
-		gameImage:  gameImage,
-		background: bg,
-		tapeImg:    tapeImg,
-		text:       common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
+		allCards:      allCards,
+		keys:          keys,
+		categories:    manifest.Categories,
+		gameImage:     gameImage,
+		background:    bg,
+		pageBg:        ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
+		frame:         common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
+		tapeImg:       tapeImg,
+		lastInputTime: time.Now(),
+		text:          common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
 			galMatX+8, 12, "< Home",
@@ -182,6 +192,7 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 		),
 	}
 
+	s.backBtn.Y = 12 + (55-s.backBtn.Height())/2
 	s.nextBtn.X = galMatX + galMatW - 18 - s.nextBtn.Width()
 	s.prevBtn.X = s.nextBtn.X - 10 - s.prevBtn.Width()
 	s.prevBtn.OnClick = func() { s.setCategory(s.catIdx - 1) }
@@ -209,6 +220,11 @@ func (s *StartGameScene) setCategory(idx int) {
 	for _, c := range s.allCards {
 		if c.category == cat {
 			c.hovered = false
+			if c.img == nil {
+				if img, err := common.Resources.LoadImage(path.Join("pictures", c.key)); err == nil {
+					c.img = img
+				}
+			}
 			s.cards = append(s.cards, c)
 		}
 	}
@@ -221,6 +237,7 @@ func (s *StartGameScene) setCategory(idx int) {
 	if s.catIdx+1 < len(s.categories) {
 		s.nextBtn.Label = titleCase(s.categories[s.catIdx+1]) + " >"
 	}
+	s.frame.MarkDirty()
 }
 
 func (s *StartGameScene) layoutGrid() {
@@ -282,8 +299,15 @@ func (s *StartGameScene) currentCategoryIdx() int {
 }
 
 func (s *StartGameScene) Init() {
+	ebiten.SetScreenClearedEveryFrame(false)
+	ebiten.SetVsyncEnabled(true)
+	ebiten.SetTPS(60)
+	common.SetIdleMode(false)
+	s.lastInputTime = time.Now()
+
 	for _, c := range s.allCards {
 		c.hovered = false
+		c.dirty = false
 	}
 	if ci := s.currentCategoryIdx(); ci >= 0 {
 		s.setCategory(ci)
@@ -293,22 +317,32 @@ func (s *StartGameScene) Init() {
 }
 
 func (s *StartGameScene) Update(context *common.SceneContext) error {
-	s.backBtn.Update(context)
-	if s.catIdx > 0 {
-		s.prevBtn.Update(context)
+	now := time.Now()
+	mx, my := ebiten.CursorPosition()
+
+	hasInput := s.backBtn.Update(context)
+	if s.catIdx > 0 && s.prevBtn.Update(context) {
+		hasInput = true
 	}
-	if s.catIdx+1 < len(s.categories) {
-		s.nextBtn.Update(context)
+	if s.catIdx+1 < len(s.categories) && s.nextBtn.Update(context) {
+		hasInput = true
 	}
 
 	slot := common.ActiveSave()
-	mx, my := ebiten.CursorPosition()
 	clicked := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+	if clicked || ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		hasInput = true
+	}
 
 	for _, c := range s.cards {
 		unlocked := slot.IsPuzzleUnlocked(c.globalIdx, s.keys)
 		inCard := float32(mx) >= c.x && float32(mx) <= c.x+c.w && float32(my) >= c.y && float32(my) <= c.y+c.h
+		prevHovered := c.hovered
 		c.hovered = unlocked && inCard
+		if c.hovered != prevHovered {
+			c.dirty = true
+			hasInput = true
+		}
 		if c.hovered {
 			context.Cursor = ebiten.CursorShapePointer
 			if clicked {
@@ -325,22 +359,85 @@ func (s *StartGameScene) Update(context *common.SceneContext) error {
 		}
 	}
 
+	s.updatePowerMode(now, mx, my, hasInput)
 	return nil
 }
 
+func (s *StartGameScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
+	if mx != s.lastMouseX || my != s.lastMouseY {
+		hasInput = true
+		s.lastMouseX, s.lastMouseY = mx, my
+	}
+
+	if hasInput {
+		s.lastInputTime = now
+		ebiten.SetTPS(60)
+		common.SetIdleMode(false)
+	} else if now.Sub(s.lastInputTime) > 2*time.Second {
+		ebiten.SetTPS(1)
+		common.SetIdleMode(true)
+	}
+}
+
 func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.DrawImage(s.background, nil)
+	if s.frame.IsDirty() {
+		s.frame.Draw(screen, s.renderFrame)
+		return
+	}
+
+	dst := s.frame.Image()
+	painted := paintGalleryButtonPatch(dst, s.pageBg, s.backBtn)
+	if s.catIdx > 0 && paintGalleryButtonPatch(dst, s.pageBg, s.prevBtn) {
+		painted = true
+	}
+	if s.catIdx+1 < len(s.categories) && paintGalleryButtonPatch(dst, s.pageBg, s.nextBtn) {
+		painted = true
+	}
 
 	slot := common.ActiveSave()
-	s.drawTopHUD(screen, slot)
-	s.drawCategoryBar(screen)
+	for _, c := range s.cards {
+		if !c.dirty {
+			continue
+		}
+		s.paintCardPatch(dst, slot, c)
+		c.dirty = false
+		painted = true
+	}
+
+	if painted {
+		screen.DrawImage(dst, nil)
+	}
+}
+
+func (s *StartGameScene) renderFrame(dst *ebiten.Image) {
+	s.bakePageBg()
+	dst.DrawImage(s.pageBg, nil)
+	s.backBtn.Draw(dst)
+	if s.catIdx > 0 {
+		s.prevBtn.Draw(dst)
+	}
+	if s.catIdx+1 < len(s.categories) {
+		s.nextBtn.Draw(dst)
+	}
+	for _, c := range s.cards {
+		c.dirty = false
+	}
+}
+
+func (s *StartGameScene) bakePageBg() {
+	s.pageBg.Clear()
+	s.pageBg.DrawImage(s.background, nil)
+
+	slot := common.ActiveSave()
+	s.drawTopHUD(s.pageBg, slot)
+	s.drawCategoryBar(s.pageBg)
 
 	if len(s.cards) == 0 {
-		common.DrawGradientRoundedPanel(screen, float32(common.ScreenWidth)/2-180, 340, 360, 56, 14, psWellTop, psWellBot, 2, psGoldBorder, true)
+		common.DrawGradientRoundedPanel(s.pageBg, float32(common.ScreenWidth)/2-180, 340, 360, 56, 14, psWellTop, psWellBot, 2, psGoldBorder, true)
 		s.text.SetColor(psLabelColor)
 		s.text.SetSize(18)
 		s.text.SetAlign(etxt.Center)
-		s.text.Draw(screen, "No puzzles in this category yet.", common.ScreenWidth/2, 368)
+		s.text.Draw(s.pageBg, "No puzzles in this category yet.", common.ScreenWidth/2, 368)
 		return
 	}
 
@@ -351,8 +448,35 @@ func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext
 			prog = slot.Puzzles[c.key]
 		}
 		isCurrent := unlocked && !prog.Completed
-		s.drawPuzzleCard(screen, c, unlocked, isCurrent, prog)
+		s.drawPuzzleCard(s.pageBg, c, unlocked, isCurrent, prog)
 	}
+}
+
+func (s *StartGameScene) paintCardPatch(dst *ebiten.Image, slot *common.SaveSlot, c *puzzleCard) {
+	rect := image.Rect(int(c.x)-4, int(c.y)-6, int(c.x+c.w)+4, int(c.y+c.h)+6)
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
+	dst.DrawImage(s.pageBg.SubImage(rect).(*ebiten.Image), &op)
+
+	unlocked := slot.IsPuzzleUnlocked(c.globalIdx, s.keys)
+	var prog common.PuzzleProgress
+	if slot != nil && slot.Puzzles != nil {
+		prog = slot.Puzzles[c.key]
+	}
+	isCurrent := unlocked && !prog.Completed
+	s.drawPuzzleCard(dst, c, unlocked, isCurrent, prog)
+}
+
+func paintGalleryButtonPatch(dst, bg *ebiten.Image, btn *common.Button) bool {
+	if !btn.IsDirty() {
+		return false
+	}
+	rect := btn.Bounds()
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
+	dst.DrawImage(bg.SubImage(rect).(*ebiten.Image), &op)
+	btn.Draw(dst)
+	return true
 }
 
 func (s *StartGameScene) drawTopHUD(screen *ebiten.Image, slot *common.SaveSlot) {
@@ -369,8 +493,6 @@ func (s *StartGameScene) drawTopHUD(screen *ebiten.Image, slot *common.SaveSlot)
 		leftW = 416
 	}
 	common.DrawGradientRoundedPanel(screen, galMatX, hudY, leftW, hudH, 12, psPillTop, psPillBot, 1.5, psGoldBorder, true)
-	s.backBtn.Y = hudY + (hudH-s.backBtn.Height())/2
-	s.backBtn.Draw(screen)
 
 	titleX := int(galMatX + 8 + s.backBtn.Width() + 14)
 	titleY := int(math.Round(float64(hudY + hudH/2)))
@@ -467,9 +589,6 @@ func (s *StartGameScene) drawCategoryBar(screen *ebiten.Image) {
 	s.text.SetAlign(etxt.Center)
 	s.text.Draw(screen, catLabel, int(pillX+pillW/2), int(pillY+pillH/2))
 
-	if s.catIdx > 0 {
-		s.prevBtn.Draw(screen)
-	}
 	if s.catIdx+1 < len(s.categories) {
 		if ci := s.currentCategoryIdx(); ci > s.catIdx {
 			const haloPad float32 = 16
@@ -483,7 +602,6 @@ func (s *StartGameScene) drawCategoryBar(screen *ebiten.Image) {
 			haloOpt.GeoM.Translate(float64(s.nextBtn.X-haloPad), float64(s.nextBtn.Y-haloPad))
 			screen.DrawImage(s.nextHaloImg, &haloOpt)
 		}
-		s.nextBtn.Draw(screen)
 	}
 }
 
@@ -801,82 +919,12 @@ func formatPoints(v int32) string {
 	return string(out)
 }
 
-func categoryRank(cat string) int {
-	switch cat {
-	case "nature":
-		return 0
-	case "animals":
-		return 1
-	case "art":
-		return 2
-	case "food":
-		return 3
-	default:
-		return 4
+func loadPuzzleManifest(dir string) (puzzleManifest, error) {
+	var manifest puzzleManifest
+	if err := common.Resources.LoadJSON(path.Join(dir, "puzzles.json"), &manifest); err != nil {
+		return puzzleManifest{}, err
 	}
-}
-
-func difficultyRank(diff string) int {
-	switch diff {
-	case "easy":
-		return 0
-	case "medium":
-		return 1
-	case "hard":
-		return 2
-	default:
-		return 3
-	}
-}
-
-func loadImages(fsys fs.FS, dir string) ([]*imageWithName, error) {
-	manifestData, err := fs.ReadFile(fsys, path.Join(dir, "puzzles.json"))
-	if err != nil {
-		return nil, err
-	}
-
-	var entries []puzzleMeta
-	if err := json.Unmarshal(manifestData, &entries); err != nil {
-		return nil, err
-	}
-
-	sort.SliceStable(entries, func(i, j int) bool {
-		ci, cj := categoryRank(entries[i].Category), categoryRank(entries[j].Category)
-		if ci != cj {
-			return ci < cj
-		}
-		di, dj := difficultyRank(entries[i].Difficulty), difficultyRank(entries[j].Difficulty)
-		if di != dj {
-			return di < dj
-		}
-		return entries[i].Name < entries[j].Name
-	})
-
-	images := make([]*imageWithName, 0, len(entries))
-	for _, entry := range entries {
-		img, err := loadJpegImageFromFS(fsys, path.Join(dir, entry.File))
-		if err != nil {
-			return nil, err
-		}
-		images = append(images, &imageWithName{
-			key:        entry.File,
-			image:      img,
-			name:       entry.Name,
-			category:   entry.Category,
-			difficulty: entry.Difficulty,
-		})
-	}
-	return images, nil
-}
-
-func loadJpegImageFromFS(fsys fs.FS, path string) (*ebiten.Image, error) {
-	file, err := fsys.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-
-	return decodeImage(file)
+	return manifest, nil
 }
 
 func decodeImage(r io.Reader) (*ebiten.Image, error) {

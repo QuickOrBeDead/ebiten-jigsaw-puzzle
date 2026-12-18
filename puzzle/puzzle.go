@@ -79,6 +79,17 @@ func (puz *Puzzle) HandleDraggedPieceSnapping(mx, my int) {
 	}
 }
 
+// FirstPieceCenter returns the approximate center of a piece in the first group.
+func (puz *Puzzle) FirstPieceCenter() (int, int, bool) {
+	if len(puz.groupSlice) == 0 {
+		return 0, 0, false
+	}
+	for _, p := range puz.groupSlice[0].Pieces {
+		return p.Pos.X + int(p.Geo.BoxSize.W)/2, p.Pos.Y + int(p.Geo.BoxSize.H)/2, true
+	}
+	return 0, 0, false
+}
+
 func (puz *Puzzle) DropPuzzlePieces() bool {
 	if puz.activeGroup > 0 {
 		puz.activeGroup = 0
@@ -95,6 +106,62 @@ func (puz *Puzzle) GroupCount() int {
 
 func (puz *Puzzle) IsSolved() bool {
 	return puz.GroupCount() == 1
+}
+
+// FindHintPair returns two neighboring pieces that belong to different groups,
+// preferring pieces in the largest existing group so hints build on current progress.
+func (puz *Puzzle) FindHintPair() (*piece.Piece, *piece.Piece, bool) {
+	if len(puz.groupSlice) <= 1 {
+		return nil, nil, false
+	}
+
+	var bestA, bestB *piece.Piece
+	bestSize := -1
+
+	for _, g := range puz.groupSlice {
+		gSize := len(g.Pieces)
+		if gSize <= bestSize {
+			continue
+		}
+		for _, p := range g.Pieces {
+			for _, nid := range p.Neighbors {
+				if nid == 0 {
+					continue
+				}
+				neighbor, ok := puz.pieceMap[nid]
+				if ok && neighbor.GroupId != p.GroupId {
+					bestA = p
+					bestB = neighbor
+					bestSize = gSize
+					break
+				}
+			}
+			if bestSize == gSize {
+				break
+			}
+		}
+	}
+
+	if bestA == nil || bestB == nil {
+		return nil, nil, false
+	}
+	return bestA, bestB, true
+}
+
+// BringGroupToFront moves the specified group to the end of groupSlice so it
+// renders and hit-tests above all other groups.
+func (puz *Puzzle) BringGroupToFront(groupId piece.GroupId) {
+	for i, g := range puz.groupSlice {
+		if g.Id == groupId {
+			if i == len(puz.groupSlice)-1 {
+				return
+			}
+			copy(puz.groupSlice[i:], puz.groupSlice[i+1:])
+			puz.groupSlice[len(puz.groupSlice)-1] = g
+			puz.cacheValid = false
+			return
+		}
+	}
 }
 
 func (p *Puzzle) GetCompletePercentage() int {

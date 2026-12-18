@@ -3,6 +3,7 @@ package saves
 import (
 	"fmt"
 	"image/color"
+	"time"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -39,11 +40,16 @@ type SaveSlotsScene struct {
 	backBtn           *common.Button
 	text              *common.TextRenderer
 	background        *ebiten.Image
+	slotsBg           *ebiten.Image
+	frame             common.CachedLayer
 	dialog            *newGameDialog
 	buttons           [common.NumSaveSlots]slotButtons
 	confirmDeleteSlot int
 	confirmYesBtn     *common.Button
 	confirmNoBtn      *common.Button
+	lastInputTime     time.Time
+	lastMouseX        int
+	lastMouseY        int
 }
 
 func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
@@ -54,11 +60,17 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 		BotRight: "props/prop_candle.png",
 	}, common.TableMatX, common.TableMatY, common.TableMatW, common.TableMatH, false)
 
+	text := common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center)
+	common.DrawTitlePill(bg, text, "Select Save Slot", float32(common.ScreenWidth)/2, 16, 260, 44)
+
 	s := &SaveSlotsScene{
-		text:              common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center),
+		text:              text,
 		background:        bg,
+		slotsBg:           ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
+		frame:             common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
 		dialog:            newNewGameDialog(),
 		confirmDeleteSlot: -1,
+		lastInputTime:     time.Now(),
 		confirmNoBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeNormal,
 			0, 0, "Cancel",
@@ -102,6 +114,7 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 				common.ButtonOption.WithFontColor(common.ErrorColor),
 				common.ButtonOption.WithOnClick(func() {
 					s.confirmDeleteSlot = idx
+					s.frame.MarkDirty()
 				}),
 			),
 			newBtn: common.NewButton(
@@ -111,17 +124,44 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 				common.ButtonOption.WithFontColor(common.TableInkDark),
 				common.ButtonOption.WithOnClick(func() {
 					s.dialog.Open(idx)
+					s.frame.MarkDirty()
 				}),
 			),
 		}
 	}
 
+	s.layoutButtons()
 	return s
 }
 
+func (s *SaveSlotsScene) layoutButtons() {
+	const pad float32 = 20
+	for i := 0; i < common.NumSaveSlots; i++ {
+		x, y, w, h := s.slotCardRect(i)
+		newBtn := s.buttons[i].newBtn
+		newBtn.X = x + (w-newBtn.Width())/2
+		newBtn.Y = y + h - 84
+
+		playBtn := s.buttons[i].playBtn
+		delBtn := s.buttons[i].deleteBtn
+		rowY := y + h - pad - playBtn.Height()
+		playBtn.X = x + pad
+		playBtn.Y = rowY
+		delBtn.X = x + w - pad - delBtn.Width()
+		delBtn.Y = rowY + (playBtn.Height()-delBtn.Height())/2
+	}
+}
+
 func (s *SaveSlotsScene) Init() {
+	ebiten.SetScreenClearedEveryFrame(false)
+	ebiten.SetVsyncEnabled(true)
+	ebiten.SetTPS(60)
+	common.SetIdleMode(false)
+	s.lastInputTime = time.Now()
+
 	s.dialog.Close()
 	s.confirmDeleteSlot = -1
+	s.frame.MarkDirty()
 }
 
 func (s *SaveSlotsScene) slotCardRect(i int) (x, y, w, h float32) {
@@ -135,63 +175,166 @@ func (s *SaveSlotsScene) slotCardRect(i int) (x, y, w, h float32) {
 }
 
 func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
+	now := time.Now()
+	mx, my := ebiten.CursorPosition()
+	hasInput := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
+
 	if s.confirmDeleteSlot >= 0 {
-		s.confirmNoBtn.Update(context)
-		s.confirmYesBtn.Update(context)
+		if s.confirmNoBtn.Update(context) || s.confirmYesBtn.Update(context) {
+			s.frame.MarkDirty()
+			hasInput = true
+		}
 		if s.confirmYesBtn.Clicked() {
 			common.DeleteSave(s.confirmDeleteSlot)
 			s.confirmDeleteSlot = -1
+			s.frame.MarkDirty()
+			hasInput = true
 		} else if s.confirmNoBtn.Clicked() || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			s.confirmDeleteSlot = -1
+			s.frame.MarkDirty()
+			hasInput = true
 		}
+		s.updatePowerMode(now, mx, my, hasInput)
 		return nil
 	}
 	if s.dialog.open {
-		s.dialog.Update(context)
+		if s.dialog.Update(context) {
+			s.frame.MarkDirty()
+			hasInput = true
+		}
 		if s.dialog.confirmed {
 			common.StartNewSave(s.dialog.slotIdx, s.dialog.name, s.dialog.difficulty)
 			s.dialog.Close()
+			s.frame.MarkDirty()
 			context.SceneManager.SetScene("startGame")
+			return nil
 		} else if s.dialog.cancelled {
 			s.dialog.Close()
+			s.frame.MarkDirty()
 		}
+		s.updatePowerMode(now, mx, my, hasInput)
 		return nil
 	}
 
-	s.backBtn.Update(context)
+	if s.backBtn.Update(context) {
+		hasInput = true
+	}
 	data := common.GetSaveData()
 	for i := 0; i < common.NumSaveSlots; i++ {
 		if data.Slots[i].Used {
-			s.buttons[i].playBtn.Update(context)
-			s.buttons[i].deleteBtn.Update(context)
+			if s.buttons[i].playBtn.Update(context) {
+				hasInput = true
+			}
+			if s.buttons[i].deleteBtn.Update(context) {
+				hasInput = true
+			}
 		} else {
-			s.buttons[i].newBtn.Update(context)
+			if s.buttons[i].newBtn.Update(context) {
+				hasInput = true
+			}
 		}
 	}
+
+	s.updatePowerMode(now, mx, my, hasInput)
 	return nil
 }
 
-func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.DrawImage(s.background, nil)
+func (s *SaveSlotsScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
+	if mx != s.lastMouseX || my != s.lastMouseY {
+		hasInput = true
+		s.lastMouseX, s.lastMouseY = mx, my
+	}
 
-	common.DrawTitlePill(screen, s.text, "Select Save Slot", float32(common.ScreenWidth)/2, 16, 260, 44)
-	s.backBtn.Draw(screen)
+	if hasInput {
+		s.lastInputTime = now
+		ebiten.SetTPS(60)
+		common.SetIdleMode(false)
+	} else if now.Sub(s.lastInputTime) > 2*time.Second {
+		ebiten.SetTPS(1)
+		common.SetIdleMode(true)
+	}
+}
+
+func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
+	if s.frame.IsDirty() {
+		s.frame.Draw(screen, s.renderFrame)
+		return
+	}
+
+	if s.confirmDeleteSlot >= 0 || s.dialog.open {
+		return
+	}
+
+	dst := s.frame.Image()
+	painted := paintSlotButtonPatch(dst, s.slotsBg, s.backBtn)
+	data := common.GetSaveData()
+	for i := 0; i < common.NumSaveSlots; i++ {
+		if data.Slots[i].Used {
+			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].playBtn) {
+				painted = true
+			}
+			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].deleteBtn) {
+				painted = true
+			}
+		} else {
+			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].newBtn) {
+				painted = true
+			}
+		}
+	}
+
+	if painted {
+		screen.DrawImage(dst, nil)
+	}
+}
+
+func (s *SaveSlotsScene) renderFrame(dst *ebiten.Image) {
+	s.bakeSlotsBg()
+	dst.DrawImage(s.slotsBg, nil)
+	s.backBtn.Draw(dst)
+
+	data := common.GetSaveData()
+	for i := 0; i < common.NumSaveSlots; i++ {
+		if data.Slots[i].Used {
+			s.buttons[i].playBtn.Draw(dst)
+			s.buttons[i].deleteBtn.Draw(dst)
+		} else {
+			s.buttons[i].newBtn.Draw(dst)
+		}
+	}
+
+	s.dialog.Draw(dst, s.text)
+	if s.confirmDeleteSlot >= 0 && s.confirmDeleteSlot < common.NumSaveSlots {
+		s.drawDeleteConfirm(dst, &data.Slots[s.confirmDeleteSlot])
+	}
+}
+
+func (s *SaveSlotsScene) bakeSlotsBg() {
+	s.slotsBg.Clear()
+	s.slotsBg.DrawImage(s.background, nil)
 
 	data := common.GetSaveData()
 	for i := 0; i < common.NumSaveSlots; i++ {
 		x, y, w, h := s.slotCardRect(i)
 		slot := &data.Slots[i]
 		if !slot.Used {
-			s.drawEmptySlot(screen, i, x, y, w, h)
+			s.drawEmptySlot(s.slotsBg, i, x, y, w, h)
 		} else {
-			s.drawUsedSlot(screen, i, slot, x, y, w, h)
+			s.drawUsedSlot(s.slotsBg, i, slot, x, y, w, h)
 		}
 	}
+}
 
-	s.dialog.Draw(screen, s.text)
-	if s.confirmDeleteSlot >= 0 && s.confirmDeleteSlot < common.NumSaveSlots {
-		s.drawDeleteConfirm(screen, &data.Slots[s.confirmDeleteSlot])
+func paintSlotButtonPatch(dst, bg *ebiten.Image, btn *common.Button) bool {
+	if !btn.IsDirty() {
+		return false
 	}
+	rect := btn.Bounds()
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
+	dst.DrawImage(bg.SubImage(rect).(*ebiten.Image), &op)
+	btn.Draw(dst)
+	return true
 }
 
 func (s *SaveSlotsScene) drawDeleteConfirm(screen *ebiten.Image, slot *common.SaveSlot) {
@@ -240,11 +383,6 @@ func (s *SaveSlotsScene) drawEmptySlot(screen *ebiten.Image, idx int, x, y, w, h
 	s.text.SetColor(slotLabelColor)
 	s.text.SetSize(14)
 	s.text.Draw(screen, "Start a new journey", cx, int(y+220))
-
-	btn := s.buttons[idx].newBtn
-	btn.X = x + (w-btn.Width())/2
-	btn.Y = y + h - 84
-	btn.Draw(screen)
 }
 
 func (s *SaveSlotsScene) drawUsedSlot(screen *ebiten.Image, idx int, slot *common.SaveSlot, x, y, w, h float32) {
@@ -304,19 +442,6 @@ func (s *SaveSlotsScene) drawUsedSlot(screen *ebiten.Image, idx int, slot *commo
 	s.text.SetColor(slotSubColor)
 	s.text.SetSize(12)
 	s.text.Draw(screen, formatLastPlayed(slot.LastPlayed), int(x+pad), int(wellY+wellH+24))
-
-	// Buttons
-	const btnGap float32 = 10
-	playBtn := s.buttons[idx].playBtn
-	delBtn := s.buttons[idx].deleteBtn
-	rowY := y + h - pad - playBtn.Height()
-	playBtn.X = x + pad
-	playBtn.Y = rowY
-	delBtn.X = x + w - pad - delBtn.Width()
-	delBtn.Y = rowY + (playBtn.Height()-delBtn.Height())/2
-
-	playBtn.Draw(screen)
-	delBtn.Draw(screen)
 }
 
 func (s *SaveSlotsScene) drawWellRow(screen *ebiten.Image, leftX, rightX, y int, label, value string, valColor color.Color) {

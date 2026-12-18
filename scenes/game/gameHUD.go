@@ -75,10 +75,12 @@ type GameHUD struct {
 	progress common.CachedLayer
 	textR    *common.TextRenderer
 
-	elapsed string
-	score   int32
-	combo   int32
-	pct     int
+	elapsed    string
+	score      int32
+	combo      int32
+	pct        int
+	pieceCount int
+	stars      int
 }
 
 func newGameHUD(textR *common.TextRenderer) GameHUD {
@@ -90,12 +92,21 @@ func newGameHUD(textR *common.TextRenderer) GameHUD {
 	}
 }
 
+func (h *GameHUD) SetPieceCount(pieceCount int) {
+	if h.pieceCount == pieceCount {
+		return
+	}
+	h.pieceCount = pieceCount
+	h.updateStars()
+}
+
 func (h *GameHUD) SetScore(score int32) {
 	if h.score == score {
 		return
 	}
 	h.score = score
 	h.text.MarkDirty()
+	h.updateStars()
 }
 
 func (h *GameHUD) SetCombo(combo int32) {
@@ -121,6 +132,23 @@ func (h *GameHUD) SetProgress(pct int) {
 	}
 	h.pct = pct
 	h.progress.MarkDirty()
+	h.updateStars()
+}
+
+func (h *GameHUD) updateStars() {
+	twoStar, threeStar := starThresholds(h.pieceCount)
+	stars := 0
+	if h.score >= threeStar {
+		stars = 3
+	} else if h.score >= twoStar {
+		stars = 2
+	} else if h.pct >= 100 {
+		stars = 1
+	}
+	if stars != h.stars {
+		h.stars = stars
+		h.progress.MarkDirty()
+	}
 }
 
 func (h *GameHUD) AddToStage(stage *common.Stage) {
@@ -147,8 +175,8 @@ func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 		common.DrawGradientRoundedPanel(dst, fillX, fillY, fillW, progressFillH, radius, hudFillTop, hudFillBot, 0, nil, false)
 	}
 
-	for _, threshold := range hudStarThresholds {
-		if h.pct < threshold {
+	for i, threshold := range hudStarThresholds {
+		if h.stars < i+1 {
 			continue
 		}
 		sx := fillX + float32(progressFillMaxW)*float32(threshold)/100.0

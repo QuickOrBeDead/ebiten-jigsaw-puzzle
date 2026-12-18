@@ -93,13 +93,14 @@ func (d *newGameDialog) layout() (cardX, cardY, cardW, cardH float32, diffRects 
 	return
 }
 
-func (d *newGameDialog) Update(ctx *common.SceneContext) {
+func (d *newGameDialog) Update(ctx *common.SceneContext) bool {
 	if !d.open {
-		return
+		return false
 	}
 	d.confirmed = false
 	d.cancelled = false
 
+	prevDiff := d.difficulty
 	_, _, _, _, diffRects := d.layout()
 	mx, my := ebiten.CursorPosition()
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
@@ -110,14 +111,22 @@ func (d *newGameDialog) Update(ctx *common.SceneContext) {
 		}
 	}
 
-	d.cancelBtn.Update(ctx)
-	d.startBtn.Update(ctx)
+	changed := d.difficulty != prevDiff
+	if d.cancelBtn.Update(ctx) {
+		changed = true
+	}
+	if d.startBtn.Update(ctx) {
+		changed = true
+	}
 	if d.cancelBtn.Clicked() || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		d.cancelled = true
+		changed = true
 	}
 	if d.startBtn.Clicked() || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 		d.confirmed = true
+		changed = true
 	}
+	return changed
 }
 
 func (d *newGameDialog) Draw(screen *ebiten.Image, text *common.TextRenderer) {

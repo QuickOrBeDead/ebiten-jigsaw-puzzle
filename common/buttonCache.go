@@ -57,10 +57,15 @@ var buttonSizeDefs = map[ButtonSize]buttonSizeDef{
 
 var buttonColorDefs = map[ButtonColor]buttonColorDef{
 	ButtonColorPrimary: {
-		color:       PrimaryColor,
-		hoverColor:  PrimaryHoverColor,
-		activeColor: PrimaryActiveColor,
-		shadowColor: ShadowColor,
+		color:             PrimaryColor,
+		bottomColor:       color.RGBA{R: 54, G: 90, B: 65, A: 255},
+		hoverColor:        PrimaryHoverColor,
+		hoverBottomColor:  color.RGBA{R: 67, G: 108, B: 80, A: 255},
+		activeColor:       PrimaryActiveColor,
+		activeBottomColor: color.RGBA{R: 43, G: 72, B: 52, A: 255},
+		shadowColor:       ShadowColor,
+		borderColor:       color.RGBA{R: 33, G: 58, B: 41, A: 255},
+		borderWidth:       1.5,
 	},
 	ButtonColorSecondary: {
 		color:             color.RGBA{R: 247, G: 236, B: 218, A: 255},
@@ -164,9 +169,9 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 	createImg := func(hovered, pressed bool, baseColor color.RGBA, isActive bool) *ebiten.Image {
 		img := ebiten.NewImage(imgW, imgH)
 		maxOff := btnShadowOffset(pressed)
-		baseAlpha := 24.0
+		baseAlpha := 34.0
 		if pressed {
-			baseAlpha = 10
+			baseAlpha = 14
 		}
 		for j := 1; j <= maxOff; j++ {
 			alpha := uint8(baseAlpha / (1.0 + float64(j)/float64(maxOff)))

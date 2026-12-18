@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
+	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/piece"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/puzzle"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/tinne26/etxt"
@@ -45,6 +46,8 @@ type GameScene struct {
 
 	ghostViewed bool
 	hintsUsed   int32
+	hintPair    [2]*piece.Piece
+	hintUntil   time.Time
 	combo       int32
 	score       int32
 
@@ -55,10 +58,10 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 	ebiten.SetScreenClearedEveryFrame(false)
 	ebiten.SetVsyncEnabled(true)
 
-	text := common.NewTextRenderer(common.RobotoBoldFontName, common.BodyTextColor, 40, etxt.Center)
+	text := common.NewTextRenderer(common.RobotoBoldFontName, common.TableInkDark, 40, etxt.Center)
 	buttonOptions := []common.ButtonOptFunc{
-		common.ButtonOption.WithFontColor(common.BodyTextColor),
-		common.ButtonOption.WithFontSize(18),
+		common.ButtonOption.WithFontColor(common.TableInkDark),
+		common.ButtonOption.WithFontSize(17),
 	}
 
 	boardBg := createBackground(gameImage.GetImage(), text, gameImage.GetName())
@@ -83,27 +86,34 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 		isPuzzleCompleted: false,
 		headerButtons: []*common.Button{
 			common.NewButton(
-				common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				float32(common.ScreenWidth)-236, 18, "Restart",
+				common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
+				24, 18, "< Back",
 				buttonOptions...,
 			),
 			common.NewButton(
 				common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				float32(common.ScreenWidth)-124, 18, "Home",
+				float32(common.ScreenWidth)-130, 18, "Restart",
 				buttonOptions...,
 			),
 		},
 		footerButtons: []*common.Button{
 			common.NewButton(
 				common.ButtonTypeToggle, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				24, 0, "Image",
+				26, 0, "Image",
 				append(buttonOptions,
 					common.ButtonOption.WithFontSize(16),
 				)...,
 			),
 			common.NewButton(
 				common.ButtonTypeToggle, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				136, 0, "Ghost",
+				138, 0, "Ghost",
+				append(buttonOptions,
+					common.ButtonOption.WithFontSize(16),
+				)...,
+			),
+			common.NewButton(
+				common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
+				250, 0, "Hint",
 				append(buttonOptions,
 					common.ButtonOption.WithFontSize(16),
 				)...,
@@ -137,14 +147,21 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 func (g *GameScene) Init() {
 	margin := 10.
 	image := g.gameImage.GetImage()
+	if name := g.gameImage.GetName(); name != g.pictureName {
+		g.pictureName = name
+		if g.boardBg != nil {
+			g.boardBg.Deallocate()
+		}
+		g.boardBg = createBackground(image, g.text, g.pictureName)
+	}
 
 	previewImage := common.NewPreviewImage(
 		image,
 		18,
 		0,
 		0.5,
-		common.PreviewImageOption.WithBGColor(common.SurfaceColor),
-		common.PreviewImageOption.WithBorderColor(common.BorderColor))
+		common.PreviewImageOption.WithBGColor(common.TableParchTop),
+		common.PreviewImageOption.WithBorderColor(common.TableGoldBorder))
 
 	previewImage.Y = float64(common.ScreenHeight) - float64(previewImage.ScaledH) - 78 - margin
 
@@ -152,6 +169,7 @@ func (g *GameScene) Init() {
 	g.puzzleImage = pp.Image
 	g.previewImage = previewImage
 	g.puzzle = pp.CreatePuzzle(g.gameImage.GetPieceCount())
+	g.hud.SetPieceCount(g.puzzle.PieceCount)
 	g.isPuzzleCompleted = false
 	g.showGhost = false
 	g.showImage = false
@@ -162,6 +180,8 @@ func (g *GameScene) Init() {
 	g.setScore(0)
 	g.ghostViewed = false
 	g.hintsUsed = 0
+	g.hintPair = [2]*piece.Piece{}
+	g.hintUntil = time.Time{}
 	g.onProgress.Emit(0)
 
 	g.resetCombo()
@@ -182,11 +202,50 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 	}
 
 	hasInput := g.updateBoard(mx, my)
+	if g.updateHint(now) {
+		hasInput = true
+	}
 	g.updatePowerMode(now, mx, my, hasInput)
 	g.stage.Update(context)
 	g.handleButtonClicks(context)
 	g.updateProgress(now)
 	return nil
+}
+
+func (g *GameScene) triggerHint() {
+	if g.isPuzzleCompleted || g.puzzle == nil {
+		return
+	}
+	now := time.Now()
+	if !g.hintUntil.IsZero() && now.Before(g.hintUntil) {
+		g.hintUntil = now.Add(4 * time.Second)
+		g.frame.MarkDirty()
+		return
+	}
+	a, b, ok := g.puzzle.FindHintPair()
+	if !ok {
+		return
+	}
+	g.puzzle.BringGroupToFront(a.GroupId)
+	g.puzzle.BringGroupToFront(b.GroupId)
+	g.hintPair = [2]*piece.Piece{a, b}
+	g.hintUntil = now.Add(4 * time.Second)
+	g.hintsUsed++
+	g.frame.MarkDirty()
+}
+
+func (g *GameScene) updateHint(now time.Time) bool {
+	if g.hintUntil.IsZero() {
+		return false
+	}
+	if now.After(g.hintUntil) || g.hintPair[0] == nil || g.hintPair[1] == nil || g.hintPair[0].GroupId == g.hintPair[1].GroupId {
+		g.hintPair = [2]*piece.Piece{}
+		g.hintUntil = time.Time{}
+		g.frame.MarkDirty()
+		return false
+	}
+	g.frame.MarkDirty()
+	return true
 }
 
 func (g *GameScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
@@ -266,17 +325,15 @@ func (g *GameScene) calculateFinalScore() {
 	noGhost := !g.ghostViewed
 	noHints := g.hintsUsed == 0
 	multiplier := 1.0
-	stars := 1
 	if noGhost {
 		multiplier += 0.05
-		stars++
 	}
 	if noHints {
 		multiplier += 0.1
-		stars++
 	}
 
 	finalScore := int32(math.Round(float64(subtotal) * multiplier))
+	stars := starsForScore(g.puzzle.PieceCount, finalScore)
 	g.scoreSummary = scoreBreakdown{
 		baseScore:       baseScore,
 		comboBonus:      comboBonus,
@@ -292,6 +349,28 @@ func (g *GameScene) calculateFinalScore() {
 	}
 	g.setScore(finalScore)
 	common.RecordPuzzleComplete(g.gameImage.GetPuzzleKey(), finalScore, stars, g.endTime-g.startTime, g.moves)
+}
+
+func starThresholds(pieceCount int) (twoStar, threeStar int32) {
+	switch {
+	case pieceCount <= 60:
+		return 10000, 20000
+	case pieceCount <= 90:
+		return 20000, 30000
+	default:
+		return 30000, 40000
+	}
+}
+
+func starsForScore(pieceCount int, finalScore int32) int {
+	twoStar, threeStar := starThresholds(pieceCount)
+	if finalScore >= threeStar {
+		return 3
+	}
+	if finalScore >= twoStar {
+		return 2
+	}
+	return 1
 }
 
 func (g *GameScene) setScore(score int32) {

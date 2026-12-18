@@ -3,10 +3,8 @@ package common
 import (
 	"image"
 	"image/color"
-	_ "image/png"
 	"math"
 
-	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/assets"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
@@ -49,6 +47,26 @@ type TabletopProps struct {
 // BuildTabletopBackground renders the warm walnut table, evening lamplight pool,
 // feathered side props, loose wooden jigsaw pieces, and stitched felt mat.
 func BuildTabletopBackground(props TabletopProps, matX, matY, matW, matH float32, drawTopPiece bool) *ebiten.Image {
+	bg := ebiten.NewImage(ScreenWidth, ScreenHeight)
+	bg.DrawImage(Resources.BaseTabletopBackground(), nil)
+
+	drawTableProp(bg, props.TopLeft, -4, 155, 160)
+	drawTableProp(bg, props.BotLeft, -4, float64(ScreenHeight)-172, 160)
+	drawTableProp(bg, props.TopRight, float64(ScreenWidth)-156, 155, 160)
+	drawTableProp(bg, props.BotRight, float64(ScreenWidth)-156, float64(ScreenHeight)-172, 160)
+
+	// Loose wooden jigsaw pieces on the table
+	drawTableLoosePiece(bg, 72, 345, -0.30, TableGoldFill, TableGoldBorder)
+	drawTableLoosePiece(bg, float32(ScreenWidth)-72, 345, 0.36, color.RGBA{R: 85, G: 140, B: 89, A: 255}, color.RGBA{R: 38, G: 77, B: 41, A: 255})
+	if drawTopPiece {
+		drawTableLoosePiece(bg, 598, 34, 0.20, TableGoldTop, TableGoldBorder)
+	}
+
+	DrawTableMat(bg, matX, matY, matW, matH)
+	return bg
+}
+
+func bakeBaseTabletopBackground() *ebiten.Image {
 	bg := ebiten.NewImage(ScreenWidth, ScreenHeight)
 	DrawWoodBackground(bg)
 
@@ -100,20 +118,6 @@ func BuildTabletopBackground(props TabletopProps, matX, matY, matW, matH float32
 	lightOpt.Filter = ebiten.FilterLinear
 	bg.DrawImage(ebLight, &lightOpt)
 	ebLight.Deallocate()
-
-	drawTableProp(bg, props.TopLeft, -4, 155, 160)
-	drawTableProp(bg, props.BotLeft, -4, float64(ScreenHeight)-172, 160)
-	drawTableProp(bg, props.TopRight, float64(ScreenWidth)-156, 155, 160)
-	drawTableProp(bg, props.BotRight, float64(ScreenWidth)-156, float64(ScreenHeight)-172, 160)
-
-	// Loose wooden jigsaw pieces on the table
-	drawTableLoosePiece(bg, 72, 345, -0.30, TableGoldFill, TableGoldBorder)
-	drawTableLoosePiece(bg, float32(ScreenWidth)-72, 345, 0.36, color.RGBA{R: 85, G: 140, B: 89, A: 255}, color.RGBA{R: 38, G: 77, B: 41, A: 255})
-	if drawTopPiece {
-		drawTableLoosePiece(bg, 598, 34, 0.20, TableGoldTop, TableGoldBorder)
-	}
-
-	DrawTableMat(bg, matX, matY, matW, matH)
 	return bg
 }
 
@@ -148,16 +152,10 @@ func drawTableProp(dst *ebiten.Image, assetPath string, x, y, size float64) {
 	if assetPath == "" {
 		return
 	}
-	f, err := assets.Assets.Open(assetPath)
+	img, err := Resources.LoadImageUncached(assetPath)
 	if err != nil {
 		return
 	}
-	defer f.Close()
-	raw, _, err := image.Decode(f)
-	if err != nil {
-		return
-	}
-	img := ebiten.NewImageFromImage(raw)
 	defer img.Deallocate()
 	var op ebiten.DrawImageOptions
 	op.GeoM.Scale(size/float64(img.Bounds().Dx()), size/float64(img.Bounds().Dy()))

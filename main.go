@@ -12,13 +12,16 @@ import (
 
 type Game struct {
 	SceneManager *common.SceneManager
+	gameImage    *common.GameImage
+	perf         perfPlayer
 	initialized  bool
 }
 
 func (g *Game) init() {
-	common.AudioManager = common.NewAudioManager()
-
+	g.perf = newPerfPlayer()
 	gameImage := common.NewGameImage()
+	g.gameImage = gameImage
+	g.SceneManager.AddScene("loading", func(ctx *common.SceneContext) common.Scene { return home.NewLoadingScene() })
 	g.SceneManager.AddScene("home", func(ctx *common.SceneContext) common.Scene { return home.NewHomeScene(ctx) })
 	g.SceneManager.AddScene("saveSlots", func(ctx *common.SceneContext) common.Scene { return saves.NewSaveSlotsScene(ctx) })
 	g.SceneManager.AddScene("startGame", func(ctx *common.SceneContext) common.Scene { return startGame.NewStartGameScene(gameImage, ctx) })
@@ -27,7 +30,7 @@ func (g *Game) init() {
 	g.SceneManager.AddScene("settings", func(ctx *common.SceneContext) common.Scene { return home.NewSettingsScene(ctx) })
 	g.SceneManager.AddScene("credits", func(ctx *common.SceneContext) common.Scene { return home.NewCreditsScene(ctx) })
 
-	g.SceneManager.SetScene("home")
+	g.SceneManager.SetScene("loading")
 }
 
 func (g *Game) Update() error {
@@ -37,7 +40,11 @@ func (g *Game) Update() error {
 	}
 
 	updateFPS()
-	return g.SceneManager.Update()
+	if err := g.SceneManager.Update(); err != nil {
+		return err
+	}
+	g.perf.step(g)
+	return nil
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
