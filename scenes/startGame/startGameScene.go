@@ -69,6 +69,9 @@ type StartGameScene struct {
 	backBtn    *common.Button
 	background *ebiten.Image
 	tapeImg    *ebiten.Image
+	haloImg    *ebiten.Image
+	haloW      float32
+	haloH      float32
 }
 
 const (
@@ -79,31 +82,39 @@ const (
 )
 
 var (
-	psGoldTop    = color.RGBA{R: 246, G: 195, B: 88, A: 255}
-	psGoldBot    = color.RGBA{R: 186, G: 116, B: 26, A: 255}
-	psGoldFill   = color.RGBA{R: 217, G: 146, B: 43, A: 255}
-	psGoldBorder = color.RGBA{R: 122, G: 72, B: 16, A: 255}
-	psGoldLit    = color.RGBA{R: 255, G: 212, B: 71, A: 255}
-	psWellTop    = color.RGBA{R: 36, G: 26, B: 21, A: 255}
-	psWellBot    = color.RGBA{R: 59, G: 43, B: 35, A: 255}
-	psPillTop    = color.RGBA{R: 245, G: 233, B: 212, A: 255}
-	psPillBot    = color.RGBA{R: 223, G: 208, B: 182, A: 255}
-	psLabelColor = color.RGBA{R: 217, G: 182, B: 132, A: 255}
-	psValueColor = color.RGBA{R: 255, G: 248, B: 236, A: 255}
-	psParchTop   = color.RGBA{R: 247, G: 236, B: 218, A: 255}
-	psParchBot   = color.RGBA{R: 231, G: 214, B: 186, A: 255}
-	psInkDark    = color.RGBA{R: 45, G: 33, B: 27, A: 255}
-	psInkScore   = color.RGBA{R: 110, G: 65, B: 20, A: 255}
-	psStarWarm   = color.RGBA{R: 217, G: 146, B: 43, A: 255}
-	psStarOff    = color.RGBA{R: 191, G: 169, B: 137, A: 255}
-	psTapeColor  = color.RGBA{R: 246, G: 215, B: 148, A: 225}
-	psTapeBorder = color.RGBA{R: 122, G: 72, B: 16, A: 95}
-	psGreenText  = color.RGBA{R: 33, G: 122, B: 55, A: 255}
-	psLockTint   = color.RGBA{R: 20, G: 13, B: 9, A: 130}
-	psThumbScrim = color.RGBA{R: 16, G: 11, B: 8, A: 125}
-	psMatBg      = color.RGBA{R: 45, G: 27, B: 15, A: 80}
-	psMatBorder  = color.RGBA{R: 217, G: 168, B: 102, A: 150}
-	psMatStitch  = color.RGBA{R: 217, G: 182, B: 132, A: 75}
+	psGoldTop      = color.RGBA{R: 246, G: 195, B: 88, A: 255}
+	psGoldBot      = color.RGBA{R: 186, G: 116, B: 26, A: 255}
+	psGoldFill     = color.RGBA{R: 217, G: 146, B: 43, A: 255}
+	psGoldBorder   = color.RGBA{R: 122, G: 72, B: 16, A: 255}
+	psGoldLit      = color.RGBA{R: 255, G: 212, B: 71, A: 255}
+	psWellTop      = color.RGBA{R: 36, G: 26, B: 21, A: 255}
+	psWellBot      = color.RGBA{R: 59, G: 43, B: 35, A: 255}
+	psPillTop      = color.RGBA{R: 245, G: 233, B: 212, A: 255}
+	psPillBot      = color.RGBA{R: 223, G: 208, B: 182, A: 255}
+	psLabelColor   = color.RGBA{R: 217, G: 182, B: 132, A: 255}
+	psValueColor   = color.RGBA{R: 255, G: 248, B: 236, A: 255}
+	psParchTop     = color.RGBA{R: 247, G: 236, B: 218, A: 255}
+	psParchBot     = color.RGBA{R: 231, G: 214, B: 186, A: 255}
+	psDoneTop      = color.RGBA{R: 226, G: 209, B: 176, A: 255}
+	psDoneBot      = color.RGBA{R: 203, G: 180, B: 139, A: 255}
+	psDoneBorder   = color.RGBA{R: 110, G: 140, B: 94, A: 255}
+	psCurrTop      = color.RGBA{R: 255, G: 249, B: 238, A: 255}
+	psCurrBot      = color.RGBA{R: 247, G: 227, B: 186, A: 255}
+	psSolvedTop    = color.RGBA{R: 59, G: 156, B: 92, A: 255}
+	psSolvedBot    = color.RGBA{R: 38, G: 112, B: 64, A: 255}
+	psSolvedBorder = color.RGBA{R: 22, G: 71, B: 39, A: 255}
+	psInkDark      = color.RGBA{R: 45, G: 33, B: 27, A: 255}
+	psInkScore     = color.RGBA{R: 110, G: 65, B: 20, A: 255}
+	psStarWarm     = color.RGBA{R: 217, G: 146, B: 43, A: 255}
+	psStarOff      = color.RGBA{R: 191, G: 169, B: 137, A: 255}
+	psTapeColor    = color.RGBA{R: 246, G: 215, B: 148, A: 225}
+	psTapeBorder   = color.RGBA{R: 122, G: 72, B: 16, A: 95}
+	psGreenText    = color.RGBA{R: 33, G: 122, B: 55, A: 255}
+	psLockTint     = color.RGBA{R: 20, G: 13, B: 9, A: 130}
+	psThumbScrim   = color.RGBA{R: 16, G: 11, B: 8, A: 125}
+	psMatBg        = color.RGBA{R: 45, G: 27, B: 15, A: 80}
+	psMatBorder    = color.RGBA{R: 217, G: 168, B: 102, A: 150}
+	psMatStitch    = color.RGBA{R: 217, G: 182, B: 132, A: 75}
 )
 
 func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext) *StartGameScene {
@@ -129,7 +140,7 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 	bg := buildGalleryBackground()
 
 	tapeImg := ebiten.NewImage(59, 18)
-	common.DrawRoundedPanel(tapeImg, 2, 2, 55, 14, 2, color.RGBA{R: 246, G: 215, B: 148, A: 195}, 1, color.RGBA{R: 122, G: 72, B: 16, A: 75}, false)
+	common.DrawRoundedPanel(tapeImg, 2, 2, 55, 14, 2, color.NRGBA{R: 246, G: 215, B: 148, A: 143}, 1, color.NRGBA{R: 122, G: 72, B: 16, A: 60}, false)
 
 	s := &StartGameScene{
 		allCards:   allCards,
@@ -595,25 +606,41 @@ func (s *StartGameScene) drawCategoryBar(screen *ebiten.Image) {
 }
 
 func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unlocked, isCurrent bool, prog common.PuzzleProgress) {
+	cardY := c.y
 	border := psGoldBorder
 	var bw float32 = 2
 	topCol, botCol := psParchTop, psParchBot
 	if !unlocked {
 		topCol, botCol = psWellBot, psWellTop
 		border = color.RGBA{R: 92, G: 58, B: 20, A: 255}
+	} else if prog.Completed {
+		topCol, botCol = psDoneTop, psDoneBot
+		border = psDoneBorder
+	} else if isCurrent {
+		topCol, botCol = psCurrTop, psCurrBot
+		cardY -= 3
+		const haloPad float32 = 22
+		if s.haloImg == nil || s.haloW != c.w || s.haloH != c.h {
+			s.haloImg = buildCardHalo(c.w, c.h, haloPad)
+			s.haloW = c.w
+			s.haloH = c.h
+		}
+		var haloOpt ebiten.DrawImageOptions
+		haloOpt.GeoM.Translate(float64(c.x-haloPad), float64(cardY-haloPad))
+		screen.DrawImage(s.haloImg, &haloOpt)
 	}
 	if isCurrent || c.hovered {
 		border = psGoldLit
 		bw = 3
 	}
 
-	common.DrawGradientRoundedPanel(screen, c.x, c.y, c.w, c.h, 13, topCol, botCol, bw, border, true)
+	common.DrawGradientRoundedPanel(screen, c.x, cardY, c.w, c.h, 13, topCol, botCol, bw, border, true)
 
 	// Thumbnail area
 	const thumbPad float32 = 6
 	const infoH float32 = 46
 	thumbX := c.x + thumbPad
-	thumbY := c.y + thumbPad
+	thumbY := cardY + thumbPad
 	thumbW := c.w - 2*thumbPad
 	thumbH := c.h - infoH - thumbPad
 
@@ -632,6 +659,8 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 		opt.GeoM.Translate(float64(thumbX), float64(thumbY))
 		if !unlocked {
 			opt.ColorScale.Scale(0.65, 0.65, 0.65, 1)
+		} else if prog.Completed {
+			opt.ColorScale.Scale(0.90, 0.90, 0.88, 1)
 		}
 		screen.DrawImage(sub, &opt)
 	}
@@ -640,14 +669,20 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 		vector.FillRect(screen, thumbX, thumbY, thumbW, thumbH, psLockTint, false)
 		drawLockMedallion(screen, thumbX+thumbW/2, thumbY+thumbH/2)
 	} else {
+		if isCurrent {
+			drawJigsawOverlay(screen, thumbX, thumbY, thumbW, thumbH)
+		}
 		vector.FillRect(screen, thumbX, thumbY+thumbH-24, thumbW, 24, psThumbScrim, false)
-		// Slightly crooked, semi-transparent masking-tape tab at top center
-		var tapeOpt ebiten.DrawImageOptions
-		tapeOpt.GeoM.Translate(-29.5, -9)
-		tapeOpt.GeoM.Rotate(-0.045)
-		tapeOpt.GeoM.Translate(float64(c.x+c.w/2), float64(c.y))
-		tapeOpt.Filter = ebiten.FilterLinear
-		screen.DrawImage(s.tapeImg, &tapeOpt)
+		if prog.Completed {
+			drawPhotoCorner(screen, thumbX+thumbW, thumbY+thumbH, 14)
+			// Slightly crooked, semi-transparent masking-tape tab at top center
+			var tapeOpt ebiten.DrawImageOptions
+			tapeOpt.GeoM.Translate(-29.5, -9)
+			tapeOpt.GeoM.Rotate(-0.045)
+			tapeOpt.GeoM.Translate(float64(c.x+c.w/2), float64(cardY))
+			tapeOpt.Filter = ebiten.FilterLinear
+			screen.DrawImage(s.tapeImg, &tapeOpt)
+		}
 	}
 
 	// # index badge
@@ -661,16 +696,20 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 	s.drawDifficultyBadge(screen, c.difficulty, thumbX, thumbY, thumbH)
 
 	if prog.Completed {
-		drawWaxSeal(screen, thumbX+thumbW-16, thumbY+15)
+		s.drawSolvedPill(screen, thumbX+thumbW-68, thumbY+5)
 	} else if isCurrent {
-		common.DrawGradientRoundedPanel(screen, thumbX+thumbW-60, thumbY+thumbH-22, 55, 18, 5, psGoldLit, psGoldBot, 1, psGoldBorder, false)
+		// Top-right CURRENT pill
+		common.DrawGradientRoundedPanel(screen, thumbX+thumbW-64, thumbY+5, 59, 18, 9, psGoldLit, psGoldFill, 1, psGoldBorder, false)
 		s.text.SetColor(psInkDark)
-		s.text.SetSize(10)
-		s.text.Draw(screen, "NEXT UP", int(thumbX+thumbW-32), int(thumbY+thumbH-13))
+		s.text.SetSize(9)
+		s.text.Draw(screen, "CURRENT", int(thumbX+thumbW-34), int(thumbY+14))
+
+		// Bottom-right PLAY badge
+		s.drawCurrentPlayBadge(screen, thumbX+thumbW-56, thumbY+thumbH-23)
 	}
 
 	// Info strip
-	infoY := c.y + c.h - infoH
+	infoY := cardY + c.h - infoH
 	s.text.SetAlign(etxt.Left)
 	s.text.SetSize(13)
 	if unlocked {
@@ -688,6 +727,14 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 	}
 
 	starY := infoY + 34
+	if !prog.Completed {
+		s.text.SetAlign(etxt.Left)
+		s.text.SetSize(11)
+		s.text.SetColor(psGreenText)
+		s.text.Draw(screen, "Play Now", int(c.x+10), int(starY))
+		return
+	}
+
 	for si := 0; si < 3; si++ {
 		fill := psStarOff
 		if si < prog.Stars {
@@ -698,26 +745,122 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 
 	s.text.SetAlign(etxt.Right)
 	s.text.SetSize(11)
-	if prog.Completed {
-		s.text.SetColor(psInkScore)
-		s.text.Draw(screen, formatPoints(prog.BestScore)+" pts", int(c.x+c.w-10), int(starY))
-	} else {
-		s.text.SetColor(psGreenText)
-		s.text.Draw(screen, "Play Now", int(c.x+c.w-10), int(starY))
-	}
+	s.text.SetColor(psInkScore)
+	s.text.Draw(screen, formatPoints(prog.BestScore)+" pts", int(c.x+c.w-10), int(starY))
 }
 
-func drawWaxSeal(dst *ebiten.Image, cx, cy float32) {
-	var ring vector.Path
-	ring.Arc(cx, cy, 10, 0, 2*math.Pi, vector.Clockwise)
-	common.FillPathWithColor(dst, &ring, 0, 0, psGoldLit, true)
-	common.StrokePathWithColor(dst, &ring, 0, 0, 1.5, psGoldBorder, true)
+func buildCardHalo(w, h, pad float32) *ebiten.Image {
+	imgW := int(w + 2*pad)
+	imgH := int(h + 2*pad)
+	rgba := image.NewRGBA(image.Rect(0, 0, imgW, imgH))
 
+	const r = 13.0
+	cx := float64(w)/2 + float64(pad)
+	cy := float64(h)/2 + float64(pad)
+	halfW := float64(w)/2 - r
+	halfH := float64(h)/2 - r
+	maxD := float64(pad)
+
+	for y := 0; y < imgH; y++ {
+		dy := math.Abs(float64(y)+0.5-cy) - halfH
+		for x := 0; x < imgW; x++ {
+			dx := math.Abs(float64(x)+0.5-cx) - halfW
+			dist := math.Hypot(math.Max(dx, 0), math.Max(dy, 0)) + math.Min(math.Max(dx, dy), 0) - r
+
+			var alpha float64
+			if dist <= 0 {
+				alpha = 0.85
+			} else if dist < maxD {
+				t := 1.0 - dist/maxD
+				alpha = t * t * t * 0.85
+			}
+			if alpha <= 0 {
+				continue
+			}
+			rgba.SetRGBA(x, y, color.RGBA{
+				R: uint8(255 * alpha),
+				G: uint8(212 * alpha),
+				B: uint8(71 * alpha),
+				A: uint8(255 * alpha),
+			})
+		}
+	}
+	return ebiten.NewImageFromImage(rgba)
+}
+
+func (s *StartGameScene) drawSolvedPill(screen *ebiten.Image, x, y float32) {
+	common.DrawGradientRoundedPanel(screen, x, y, 63, 18, 9, psSolvedTop, psSolvedBot, 1, psSolvedBorder, false)
+	// Vector checkmark (avoids missing Unicode glyph in Roboto)
 	var check vector.Path
-	check.MoveTo(cx-4, cy+0.5)
-	check.LineTo(cx-1, cy+3.5)
-	check.LineTo(cx+4.5, cy-3.5)
-	common.StrokePathWithColor(dst, &check, 0, 0, 2, psInkDark, true)
+	check.MoveTo(x+8, y+9.5)
+	check.LineTo(x+10.5, y+12)
+	check.LineTo(x+15, y+6.5)
+	common.StrokePathWithColor(screen, &check, 0, 0, 1.8, psValueColor, true)
+
+	s.text.SetAlign(etxt.Left)
+	s.text.SetColor(psValueColor)
+	s.text.SetSize(9)
+	s.text.Draw(screen, "SOLVED", int(x+18), int(y+9))
+}
+
+func (s *StartGameScene) drawCurrentPlayBadge(screen *ebiten.Image, x, y float32) {
+	common.DrawGradientRoundedPanel(screen, x, y, 51, 18, 6, psGoldLit, psGoldFill, 1.2, psGoldBorder, false)
+	s.text.SetAlign(etxt.Left)
+	s.text.SetColor(psInkDark)
+	s.text.SetSize(10)
+	s.text.Draw(screen, "PLAY", int(x+8), int(y+9))
+
+	var tri vector.Path
+	tri.MoveTo(x+39, y+5.5)
+	tri.LineTo(x+45, y+9)
+	tri.LineTo(x+39, y+12.5)
+	tri.Close()
+	common.FillPathWithColor(screen, &tri, 0, 0, psInkDark, true)
+}
+
+func drawPhotoCorner(dst *ebiten.Image, brX, brY, size float32) {
+	var p vector.Path
+	p.MoveTo(brX, brY)
+	p.LineTo(brX-size, brY)
+	p.LineTo(brX, brY-size)
+	p.Close()
+	common.FillPathWithColor(dst, &p, 0, 0, color.RGBA{R: 45, G: 33, B: 27, A: 165}, true)
+}
+
+func drawJigsawOverlay(dst *ebiten.Image, x, y, w, h float32) {
+	seam := color.RGBA{R: 255, G: 248, B: 236, A: 110}
+	// Vertical jigsaw cut lines
+	for i := 1; i <= 3; i++ {
+		cx := x + w*float32(i)/4
+		dir := float32(1)
+		if i%2 == 0 {
+			dir = -1
+		}
+		var p vector.Path
+		p.MoveTo(cx, y)
+		p.LineTo(cx, y+h*0.24)
+		p.CubicTo(cx+6*dir, y+h*0.24, cx+6*dir, y+h*0.34, cx, y+h*0.34)
+		p.LineTo(cx, y+h*0.66)
+		p.CubicTo(cx-6*dir, y+h*0.66, cx-6*dir, y+h*0.76, cx, y+h*0.76)
+		p.LineTo(cx, y+h)
+		common.StrokePathWithColor(dst, &p, 0, 0, 1.1, seam, true)
+	}
+	// Horizontal jigsaw cut lines
+	for j := 1; j <= 2; j++ {
+		cy := y + h*float32(j)/3
+		dir := float32(-1)
+		if j%2 == 0 {
+			dir = 1
+		}
+		var p vector.Path
+		p.MoveTo(x, cy)
+		p.LineTo(x+w*0.20, cy)
+		p.CubicTo(x+w*0.20, cy+6*dir, x+w*0.26, cy+6*dir, x+w*0.26, cy)
+		p.LineTo(x+w*0.68, cy)
+		p.CubicTo(x+w*0.68, cy-6*dir, x+w*0.74, cy-6*dir, x+w*0.74, cy)
+		p.LineTo(x+w, cy)
+		common.StrokePathWithColor(dst, &p, 0, 0, 1.1, seam, true)
+	}
 }
 
 func drawBrassRivet(dst *ebiten.Image, cx, cy, r float32) {
