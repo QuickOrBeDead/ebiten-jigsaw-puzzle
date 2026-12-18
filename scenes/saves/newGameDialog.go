@@ -2,9 +2,7 @@ package saves
 
 import (
 	"image/color"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -12,8 +10,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 )
-
-const maxSaveNameLen = 20
 
 type newGameDialog struct {
 	open       bool
@@ -24,7 +20,6 @@ type newGameDialog struct {
 	startBtn   *common.Button
 	confirmed  bool
 	cancelled  bool
-	cursorTick int
 }
 
 var diffOptions = [3]common.Difficulty{
@@ -45,10 +40,10 @@ func newNewGameDialog() *newGameDialog {
 			0, 0, "Cancel", opts...,
 		),
 		startBtn: common.NewButton(
-			common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeNormal,
+			common.ButtonTypeNormal, common.ButtonColorEmerald, common.ButtonSizeNormal,
 			0, 0, "Start Game",
 			common.ButtonOption.WithFontSize(16),
-			common.ButtonOption.WithFontColor(color.White),
+			common.ButtonOption.WithFontColor(common.TableValueColor),
 		),
 	}
 }
@@ -56,11 +51,10 @@ func newNewGameDialog() *newGameDialog {
 func (d *newGameDialog) Open(slotIdx int) {
 	d.open = true
 	d.slotIdx = slotIdx
-	d.name = "Save " + string(rune('1'+slotIdx))
+	d.name = "Slot " + string(rune('1'+slotIdx))
 	d.difficulty = common.DifficultyEasy
 	d.confirmed = false
 	d.cancelled = false
-	d.cursorTick = 0
 }
 
 func (d *newGameDialog) Close() {
@@ -69,14 +63,14 @@ func (d *newGameDialog) Close() {
 
 func (d *newGameDialog) layout() (cardX, cardY, cardW, cardH float32, diffRects [3]struct{ x, y, w, h float32 }) {
 	cardW = 500
-	cardH = 340
+	cardH = 264
 	cardX = (float32(common.ScreenWidth) - cardW) / 2
 	cardY = (float32(common.ScreenHeight) - cardH) / 2
 
 	const pad float32 = 24
 	const gap float32 = 10
 	dw := (cardW - 2*pad - 2*gap) / 3
-	dy := cardY + 178
+	dy := cardY + 104
 	const dh float32 = 74
 	for i := 0; i < 3; i++ {
 		diffRects[i] = struct{ x, y, w, h float32 }{
@@ -105,18 +99,6 @@ func (d *newGameDialog) Update(ctx *common.SceneContext) {
 	}
 	d.confirmed = false
 	d.cancelled = false
-	d.cursorTick++
-
-	// Handle text input
-	for _, r := range ebiten.AppendInputChars(nil) {
-		if r >= 32 && r != 127 && utf8.RuneCountInString(d.name) < maxSaveNameLen {
-			d.name += string(r)
-		}
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) && len(d.name) > 0 {
-		_, size := utf8.DecodeLastRuneInString(d.name)
-		d.name = d.name[:len(d.name)-size]
-	}
 
 	_, _, _, _, diffRects := d.layout()
 	mx, my := ebiten.CursorPosition()
@@ -134,7 +116,6 @@ func (d *newGameDialog) Update(ctx *common.SceneContext) {
 		d.cancelled = true
 	}
 	if d.startBtn.Clicked() || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
-		d.name = strings.TrimSpace(d.name)
 		d.confirmed = true
 	}
 }
@@ -157,37 +138,14 @@ func (d *newGameDialog) Draw(screen *ebiten.Image, text *common.TextRenderer) {
 
 	text.SetColor(slotSubColor)
 	text.SetSize(13)
-	text.Draw(screen, "Choose a name and puzzle difficulty", centerX, int(cardY+62))
+	text.Draw(screen, "Choose puzzle difficulty", centerX, int(cardY+62))
 
 	const pad float32 = 24
-	// Save Name input
-	text.SetAlign(etxt.Left)
-	text.SetColor(slotSubColor)
-	text.SetSize(12)
-	text.Draw(screen, "SAVE NAME", int(cardX+pad), int(cardY+92))
-
-	inputY := cardY + 102
-	inputW := cardW - 2*pad
-	common.DrawGradientRoundedPanel(screen, cardX+pad, inputY, inputW, 42, 12, slotWellTop, slotWellBottom, 2, slotGoldBorder, false)
-
-	displayName := d.name
-	if (d.cursorTick/30)%2 == 0 {
-		displayName += "|"
-	}
-	text.SetColor(slotValueColor)
-	text.SetSize(16)
-	text.Draw(screen, displayName, int(cardX+pad+14), int(inputY+21))
-
-	text.SetAlign(etxt.Right)
-	text.SetColor(slotLabelColor)
-	text.SetSize(11)
-	text.Draw(screen, string(rune('0'+utf8.RuneCountInString(d.name)/10))+string(rune('0'+utf8.RuneCountInString(d.name)%10))+" / 20", int(cardX+pad+inputW-12), int(inputY+21))
-
 	// Difficulty cards
 	text.SetAlign(etxt.Left)
 	text.SetColor(slotSubColor)
 	text.SetSize(12)
-	text.Draw(screen, "DIFFICULTY", int(cardX+pad), int(cardY+166))
+	text.Draw(screen, "DIFFICULTY", int(cardX+pad), int(cardY+92))
 
 	for i, diff := range diffOptions {
 		r := diffRects[i]

@@ -1,6 +1,8 @@
 package home
 
 import (
+	"time"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/tinne26/etxt"
 
@@ -15,29 +17,38 @@ type HomeScene struct {
 	quitBtn      *common.Button
 	text         *common.TextRenderer
 	background   *ebiten.Image
+
+	frame common.CachedLayer
+	stage common.Stage
+	power powerController
 }
 
 func NewHomeScene(context *common.SceneContext) *HomeScene {
+	ebiten.SetScreenClearedEveryFrame(false)
+	ebiten.SetVsyncEnabled(true)
+
 	text := common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 40, etxt.Center)
 
-	gapY := float32(16)
+	gapY := float32(14)
 	startX := (float32(common.ScreenWidth) - 284) / 2
-	topY := float32(235)
+	topY := float32(252)
 
 	primaryBtnOpts := []common.ButtonOptFunc{
 		common.ButtonOption.WithFontSize(22),
-		common.ButtonOption.WithFontColor(common.PrimaryTextColor),
+		common.ButtonOption.WithFontColor(common.TableInkDark),
 	}
 	secondaryBtnOpts := []common.ButtonOptFunc{
-		common.ButtonOption.WithFontSize(20),
-		common.ButtonOption.WithFontColor(common.BodyTextColor),
+		common.ButtonOption.WithFontSize(19),
+		common.ButtonOption.WithFontColor(common.TableInkDark),
 	}
 
-	return &HomeScene{
-		text:       text,
-		background: drawBackground(text),
+	h := &HomeScene{
+		text:          text,
+		background:    drawBackground(text),
+		frame:      common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
+		power:      newPowerController(),
 		playBtn: common.NewButton(
-			common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeBig,
+			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeBig,
 			startX, topY,
 			"Play",
 			append(primaryBtnOpts,
@@ -83,51 +94,86 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 			secondaryBtnOpts...,
 		),
 	}
+
+	h.stage.Add(h.playBtn)
+	h.stage.Add(h.howToPlayBtn)
+	h.stage.Add(h.settingsBtn)
+	h.stage.Add(h.creditsBtn)
+	h.stage.Add(h.quitBtn)
+
+	return h
+}
+
+func (h *HomeScene) Init() {
+	h.frame.MarkDirty()
+	h.power.reset()
 }
 
 func drawBackground(text *common.TextRenderer) *ebiten.Image {
-	background := ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
-	common.DrawLinenBackground(background)
+	const matY float32 = 42
+	matH := float32(common.ScreenHeight) - 2*matY
+	background := common.BuildTabletopBackground(common.TabletopProps{
+		TopLeft:  "props/prop_home_lamp.png",
+		BotLeft:  "props/prop_coffee.png",
+		TopRight: "props/prop_box.png",
+		BotRight: "props/prop_candle.png",
+	}, common.TableMatX, matY, common.TableMatW, matH, false)
 
 	const cardW float32 = 440
-	const cardH float32 = 580
+	const cardH float32 = 544
 	cardX := (float32(common.ScreenWidth) - cardW) / 2
 	cardY := (float32(common.ScreenHeight) - cardH) / 2
 
-	common.DrawRoundedShadow(background, cardX, cardY, cardW, cardH, 18, common.ShadowColorDark, 0, 6)
-	common.DrawRoundedPanel(background, cardX, cardY, cardW, cardH, 18, common.SurfaceColor, 1.5, common.BorderColor, false)
+	common.DrawGradientRoundedPanel(background, cardX, cardY, cardW, cardH, 16, common.TableParchTop, common.TableParchBot, 2.5, common.TableGoldBorder, true)
 
-	text.SetColor(common.TitleColor)
-	text.SetSize(42)
-	text.SetAlign(etxt.Center)
-	text.Draw(background, "Jigsaw Puzzle", common.ScreenWidth/2, int(cardY+78))
+	// Espresso title banner inside the card
+	const bannerPad float32 = 24
+	const bannerH float32 = 96
+	bx := cardX + bannerPad
+	by := cardY + 24
+	bw := cardW - 2*bannerPad
+	common.DrawGradientRoundedPanel(background, bx, by, bw, bannerH, 14, common.TableWellBot, common.TableWellTop, 2, common.TableGoldBorder, false)
+	common.DrawBrassRivet(background, bx+14, by+bannerH/2, 3.5)
+	common.DrawBrassRivet(background, bx+bw-14, by+bannerH/2, 3.5)
 
-	text.SetColor(common.MutedTextColor)
-	text.SetSize(16)
+	text.SetColor(common.TableGoldLit)
+	text.SetSize(38)
 	text.SetAlign(etxt.Center)
-	text.Draw(background, "Unwind with a quiet puzzle on the table", common.ScreenWidth/2, int(cardY+118))
+	text.Draw(background, "Jigsaw Puzzle", common.ScreenWidth/2, int(by+38))
+
+	text.SetColor(common.TableLabelColor)
+	text.SetSize(14)
+	text.SetAlign(etxt.Center)
+	text.Draw(background, "Unwind with a quiet puzzle on the table", common.ScreenWidth/2, int(by+72))
 
 	return background
 }
 
 func (h *HomeScene) Update(context *common.SceneContext) error {
-	h.playBtn.Update(context)
-	h.howToPlayBtn.Update(context)
-	h.settingsBtn.Update(context)
-	h.creditsBtn.Update(context)
-	h.quitBtn.Update(context)
+	now := time.Now()
+	mx, my := ebiten.CursorPosition()
+
+	hasInput := h.stage.Update(context)
 	if h.quitBtn.Clicked() {
 		return ebiten.Termination
 	}
 
+	h.power.update(now, mx, my, hasInput)
 	return nil
 }
 
 func (h *HomeScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	screen.DrawImage(h.background, nil)
-	h.playBtn.Draw(screen)
-	h.howToPlayBtn.Draw(screen)
-	h.settingsBtn.Draw(screen)
-	h.creditsBtn.Draw(screen)
-	h.quitBtn.Draw(screen)
+	if h.frame.IsDirty() {
+		h.frame.Draw(screen, h.renderFrame)
+		return
+	}
+
+	if h.stage.PaintPatch(h.frame.Image(), h.background) {
+		screen.DrawImage(h.frame.Image(), nil)
+	}
+}
+
+func (h *HomeScene) renderFrame(dst *ebiten.Image) {
+	dst.DrawImage(h.background, nil)
+	h.stage.DrawAll(dst)
 }

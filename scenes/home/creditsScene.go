@@ -1,11 +1,13 @@
 package home
 
 import (
+	"image"
+	"image/color"
 	"math"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -33,10 +35,17 @@ type CreditsScene struct {
 	body         *common.TextRenderer
 	section      *common.TextRenderer
 	item         *common.TextRenderer
+	background   *ebiten.Image
 	scrollY      float64
 	contentLines []creditLine
 	lineHeight   int
 	isDragging   bool
+
+	cardRect    image.Rectangle
+	frame       common.CachedLayer
+	stage       common.Stage
+	power       powerController
+	scrollDirty bool
 }
 
 const creditsLineHeight = 36
@@ -46,6 +55,9 @@ func newLine(kind creditLineType, text string) creditLine {
 }
 
 func NewCreditsScene(context *common.SceneContext) *CreditsScene {
+	ebiten.SetScreenClearedEveryFrame(false)
+	ebiten.SetVsyncEnabled(true)
+
 	lines := []creditLine{
 		newLine(creditTitle, "Jigsaw Puzzle"),
 		newLine(creditBlank, ""),
@@ -59,12 +71,7 @@ func NewCreditsScene(context *common.SceneContext) *CreditsScene {
 		newLine(creditItem, "github.com/sqweek/dialog"),
 		newLine(creditBlank, ""),
 		newLine(creditSection, "Puzzle Images"),
-		newLine(creditItem, "pixabay.com/photos/mountainous-mountain-landscape-5942962 – Image by Pixabay"),
-		newLine(creditItem, "pixabay.com/photos/landscape-rice-terrace-5104510 – Image by CongVuphotographer"),
-		newLine(creditItem, "pixabay.com/photos/house-4028391 – Image by Peggychoucair"),
-		newLine(creditItem, "pixabay.com/photos/muhlviertel-7544316 – Image by Leonhard_Niederwimmer"),
-		newLine(creditItem, "pixabay.com/photos/desert-4388204 – Image by grebmot"),
-		newLine(creditItem, "pixabay.com/photos/sunrise-7591335 – Image by Nordseher"),
+		newLine(creditItem, "AI-generated puzzle & tabletop artwork"),
 		newLine(creditBlank, ""),
 		newLine(creditSection, "Fonts"),
 		newLine(creditItem, "Roboto by Google"),
@@ -74,38 +81,71 @@ func NewCreditsScene(context *common.SceneContext) *CreditsScene {
 		newLine(creditItem, "Well Done by qubodup (opengameart.org) – CC0"),
 	}
 
-	return &CreditsScene{
-		title:        common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center),
-		body:         common.NewTextRenderer(common.RobotoRegularFontName, common.BodyTextColor, 20, etxt.Center),
-		section:      common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 20, etxt.Center),
-		item:         common.NewTextRenderer(common.RobotoRegularFontName, common.BodyTextColor, 18, etxt.Center),
+	title := common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center)
+	bg := common.BuildTabletopBackground(common.TabletopProps{
+		TopLeft:  "props/prop_credits_quill.png",
+		BotLeft:  "props/prop_coffee.png",
+		TopRight: "props/prop_home_lamp.png",
+		BotRight: "props/prop_candle.png",
+	}, common.TableMatX, common.TableMatY, common.TableMatW, common.TableMatH, false)
+
+	common.DrawTitlePill(bg, title, "Credits", float32(common.ScreenWidth)/2, 16, 190, 44)
+	cardX, cardY, cardW, cardH := creditsCardRect()
+	common.DrawGradientRoundedPanel(bg, cardX, cardY, cardW, cardH, 16, common.TableParchTop, common.TableParchBot, 2.5, common.TableGoldBorder, true)
+
+	s := &CreditsScene{
+		title:        title,
+		body:         common.NewTextRenderer(common.RobotoRegularFontName, common.TableInkDark, 20, etxt.Center),
+		section:      common.NewTextRenderer(common.RobotoBoldFontName, common.TableInkScore, 20, etxt.Center),
+		item:         common.NewTextRenderer(common.RobotoRegularFontName, common.TableInkDark, 16, etxt.Center),
+		background:   bg,
 		contentLines: lines,
 		lineHeight:   creditsLineHeight,
+		cardRect:     image.Rect(int(cardX), int(cardY), int(cardX+cardW), int(cardY+cardH)),
+		frame:        common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
+		power:        newPowerController(),
 		backBtn: common.NewButton(
-			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-			20, 12,
-			"Back",
-			common.ButtonOption.WithFontSize(18),
-			common.ButtonOption.WithFontColor(common.BodyTextColor),
+			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
+			common.TableMatX, 16,
+			"< Home",
+			common.ButtonOption.WithFontSize(17),
+			common.ButtonOption.WithFontColor(common.TableInkDark),
 			common.ButtonOption.WithOnClick(func() {
 				context.SceneManager.SetScene("home")
 			}),
 		),
 	}
+
+	s.stage.Add(s.backBtn)
+	return s
+}
+
+func (s *CreditsScene) Init() {
+	s.frame.MarkDirty()
+	s.scrollDirty = false
+	s.power.reset()
+}
+
+func creditsCardRect() (x, y, w, h float32) {
+	w = 740
+	h = 470
+	x = (float32(common.ScreenWidth) - w) / 2
+	y = common.TableMatY + (common.TableMatH-h)/2
+	return
 }
 
 func (s *CreditsScene) totalContentHeight() int {
 	return len(s.contentLines) * s.lineHeight
 }
 
-const creditsContentStartY = 120
-
 func (s *CreditsScene) scrollBarBounds() (barX, barY, barW, barH float32) {
-	return common.ScreenWidth - 12, 80, 6, common.ScreenHeight - 80
+	cx, cy, cw, ch := creditsCardRect()
+	return cx + cw - 20, cy + 20, 8, ch - 40
 }
 
 func (s *CreditsScene) maxScroll() float64 {
-	viewportH := int(common.ScreenHeight - creditsContentStartY)
+	_, _, _, ch := creditsCardRect()
+	viewportH := int(ch - 56)
 	maxS := s.totalContentHeight() - viewportH
 	if maxS < 0 {
 		return 0
@@ -125,20 +165,31 @@ func (s *CreditsScene) thumbSize() (float64, float64) {
 }
 
 func (s *CreditsScene) Update(context *common.SceneContext) error {
-	s.backBtn.Update(context)
+	now := time.Now()
+	mx, my := ebiten.CursorPosition()
+
+	hasInput := s.stage.Update(context)
+	prevScrollY := s.scrollY
+	prevDragging := s.isDragging
 
 	_, wy := ebiten.Wheel()
 	if wy != 0 {
 		maxS := s.maxScroll()
 		s.scrollY -= wy * 20
 		s.scrollY = math.Max(0, math.Min(maxS, s.scrollY))
+		hasInput = true
 	}
 
-	mx, my := ebiten.CursorPosition()
 	barX, barY, barW, barH := s.scrollBarBounds()
 
 	if !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 		s.isDragging = false
+	}
+
+	fmx, fmy := float32(mx), float32(my)
+	overScroll := s.maxScroll() > 0 && fmx >= barX && fmx < barX+barW && fmy >= barY && fmy < barY+barH
+	if overScroll || s.isDragging {
+		context.Cursor = ebiten.CursorShapePointer
 	}
 
 	if s.isDragging {
@@ -150,8 +201,7 @@ func (s *CreditsScene) Update(context *common.SceneContext) error {
 			s.scrollY = math.Max(0, math.Min(maxS, relY/trackH*maxS))
 		}
 	} else if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		fmx, fmy := float32(mx), float32(my)
-		if fmx >= barX && fmx < barX+barW && fmy >= barY && fmy < barY+barH {
+		if overScroll {
 			thumbH, thumbY := s.thumbSize()
 			s.isDragging = true
 			if fmy < float32(thumbY) || fmy >= float32(thumbY+thumbH) {
@@ -165,41 +215,75 @@ func (s *CreditsScene) Update(context *common.SceneContext) error {
 		}
 	}
 
+	if s.scrollY != prevScrollY || s.isDragging != prevDragging {
+		s.scrollDirty = true
+		hasInput = true
+	}
+
+	s.power.update(now, mx, my, hasInput)
 	return nil
 }
 
 func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	common.DrawLinenBackground(screen)
+	if s.frame.IsDirty() {
+		s.frame.Draw(screen, s.renderFrame)
+		s.scrollDirty = false
+		return
+	}
 
-	const headerH float32 = 64
-	common.DrawSceneHeader(screen, headerH)
+	painted := s.stage.PaintPatch(s.frame.Image(), s.background)
+	if s.scrollDirty {
+		s.paintCardPatch(s.frame.Image())
+		s.scrollDirty = false
+		painted = true
+	}
+	if painted {
+		screen.DrawImage(s.frame.Image(), nil)
+	}
+}
 
-	s.title.SetSize(30)
-	s.title.Draw(screen, "Credits", common.ScreenWidth/2, 32)
+func (s *CreditsScene) renderFrame(dst *ebiten.Image) {
+	dst.DrawImage(s.background, nil)
+	s.stage.DrawAll(dst)
+	s.drawCreditsContent(dst)
+}
 
-	s.backBtn.Draw(screen)
+func (s *CreditsScene) paintCardPatch(dst *ebiten.Image) {
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(s.cardRect.Min.X), float64(s.cardRect.Min.Y))
+	dst.DrawImage(s.background.SubImage(s.cardRect).(*ebiten.Image), &op)
+	s.drawCreditsContent(dst)
+}
 
+func (s *CreditsScene) drawCreditsContent(dst *ebiten.Image) {
+	_, cardY, _, cardH := creditsCardRect()
 	cx := common.ScreenWidth / 2
-	startY := creditsContentStartY - int(s.scrollY)
+	minY := int(cardY + 28)
+	maxY := int(cardY + cardH - 28)
+	startY := int(cardY+44) - int(s.scrollY)
 	for i, cl := range s.contentLines {
 		y := startY + i*s.lineHeight
-		if y < 78 || y > common.ScreenHeight {
+		if y < minY || y > maxY {
 			continue
 		}
 		switch cl.kind {
 		case creditTitle:
-			s.title.SetSize(28)
-			s.title.Draw(screen, cl.text, cx, y)
+			s.title.SetAlign(etxt.Center)
+			s.title.SetColor(common.TableInkDark)
+			s.title.SetSize(26)
+			s.title.Draw(dst, cl.text, cx, y)
 		case creditSection:
-			s.section.SetColor(common.AccentColor)
-			s.section.SetSize(20)
-			s.section.Draw(screen, cl.text, cx, y)
+			s.section.SetColor(common.TableInkScore)
+			s.section.SetSize(16)
+			s.section.Draw(dst, cl.text, cx, y)
 		case creditItem:
-			s.item.SetSize(18)
-			s.item.Draw(screen, "• "+cl.text, cx, y)
+			s.item.SetColor(common.TableInkDark)
+			s.item.SetSize(14)
+			s.item.Draw(dst, "• "+cl.text, cx, y)
 		default:
-			s.body.SetSize(20)
-			s.body.Draw(screen, cl.text, cx, y)
+			s.body.SetColor(common.TableInkScore)
+			s.body.SetSize(15)
+			s.body.Draw(dst, cl.text, cx, y)
 		}
 	}
 
@@ -207,21 +291,11 @@ func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) 
 		barX, barY, barW, barH := s.scrollBarBounds()
 		thumbH, thumbY := s.thumbSize()
 
-		overScroll := false
-		mx, my := ebiten.CursorPosition()
-		fmx, fmy := float32(mx), float32(my)
-		if fmx >= barX && fmx < barX+barW && fmy >= barY && fmy < barY+barH {
-			overScroll = true
-		}
-		if overScroll {
-			ebiten.SetCursorShape(ebiten.CursorShapePointer)
-		}
-
-		vector.FillRect(screen, barX, barY, barW, barH, common.BorderColor, true)
-		thumbColor := common.PrimaryColor
+		common.DrawRoundedPanel(dst, barX, barY, barW, barH, barW/2, color.NRGBA{R: 59, G: 43, B: 35, A: 55}, 0, nil, false)
+		topCol, botCol := common.TableGoldTop, common.TableGoldBot
 		if s.isDragging {
-			thumbColor = common.PrimaryHoverColor
+			topCol = common.TableGoldLit
 		}
-		vector.FillRect(screen, barX, float32(thumbY), barW, float32(thumbH), thumbColor, true)
+		common.DrawGradientRoundedPanel(dst, barX, float32(thumbY), barW, float32(thumbH), barW/2, topCol, botCol, 1, common.TableGoldBorder, false)
 	}
 }

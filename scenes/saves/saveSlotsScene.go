@@ -6,6 +6,8 @@ import (
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/tinne26/etxt"
 )
 
@@ -34,21 +36,46 @@ type slotButtons struct {
 }
 
 type SaveSlotsScene struct {
-	backBtn *common.Button
-	text    *common.TextRenderer
-	dialog  *newGameDialog
-	buttons [common.NumSaveSlots]slotButtons
+	backBtn           *common.Button
+	text              *common.TextRenderer
+	background        *ebiten.Image
+	dialog            *newGameDialog
+	buttons           [common.NumSaveSlots]slotButtons
+	confirmDeleteSlot int
+	confirmYesBtn     *common.Button
+	confirmNoBtn      *common.Button
 }
 
 func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
+	bg := common.BuildTabletopBackground(common.TabletopProps{
+		TopLeft:  "props/prop_saves_journals.png",
+		BotLeft:  "props/prop_coffee.png",
+		TopRight: "props/prop_box.png",
+		BotRight: "props/prop_candle.png",
+	}, common.TableMatX, common.TableMatY, common.TableMatW, common.TableMatH, false)
+
 	s := &SaveSlotsScene{
-		text:   common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center),
-		dialog: newNewGameDialog(),
+		text:              common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 32, etxt.Center),
+		background:        bg,
+		dialog:            newNewGameDialog(),
+		confirmDeleteSlot: -1,
+		confirmNoBtn: common.NewButton(
+			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeNormal,
+			0, 0, "Cancel",
+			common.ButtonOption.WithFontSize(16),
+			common.ButtonOption.WithFontColor(common.TableInkDark),
+		),
+		confirmYesBtn: common.NewButton(
+			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeNormal,
+			0, 0, "Delete",
+			common.ButtonOption.WithFontSize(16),
+			common.ButtonOption.WithFontColor(common.ErrorColor),
+		),
 		backBtn: common.NewButton(
-			common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-			20, 12, "Back",
-			common.ButtonOption.WithFontSize(18),
-			common.ButtonOption.WithFontColor(common.BodyTextColor),
+			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
+			common.TableMatX, 16, "< Home",
+			common.ButtonOption.WithFontSize(17),
+			common.ButtonOption.WithFontColor(common.TableInkDark),
 			common.ButtonOption.WithOnClick(func() {
 				context.SceneManager.SetScene("home")
 			}),
@@ -59,10 +86,10 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 		idx := i
 		s.buttons[i] = slotButtons{
 			playBtn: common.NewButton(
-				common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeNormal,
+				common.ButtonTypeNormal, common.ButtonColorEmerald, common.ButtonSizeNormal,
 				0, 0, "Continue",
 				common.ButtonOption.WithFontSize(16),
-				common.ButtonOption.WithFontColor(color.White),
+				common.ButtonOption.WithFontColor(common.TableValueColor),
 				common.ButtonOption.WithOnClick(func() {
 					common.SetActiveSave(idx)
 					context.SceneManager.SetScene("startGame")
@@ -70,18 +97,18 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 			),
 			deleteBtn: common.NewButton(
 				common.ButtonTypeNormal, common.ButtonColorSecondary, common.ButtonSizeSmall,
-				0, 0, "Del",
+				0, 0, "Delete",
 				common.ButtonOption.WithFontSize(14),
 				common.ButtonOption.WithFontColor(common.ErrorColor),
 				common.ButtonOption.WithOnClick(func() {
-					common.DeleteSave(idx)
+					s.confirmDeleteSlot = idx
 				}),
 			),
 			newBtn: common.NewButton(
-				common.ButtonTypeNormal, common.ButtonColorPrimary, common.ButtonSizeNormal,
+				common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeNormal,
 				0, 0, "New Game",
 				common.ButtonOption.WithFontSize(16),
-				common.ButtonOption.WithFontColor(color.White),
+				common.ButtonOption.WithFontColor(common.TableInkDark),
 				common.ButtonOption.WithOnClick(func() {
 					s.dialog.Open(idx)
 				}),
@@ -94,19 +121,31 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 
 func (s *SaveSlotsScene) Init() {
 	s.dialog.Close()
+	s.confirmDeleteSlot = -1
 }
 
 func (s *SaveSlotsScene) slotCardRect(i int) (x, y, w, h float32) {
-	const sidePad float32 = 60
-	const gap float32 = 24
+	sidePad := common.TableMatX + 20
+	const gap float32 = 16
 	w = (float32(common.ScreenWidth) - 2*sidePad - 2*gap) / 3
 	h = 390
 	x = sidePad + float32(i)*(w+gap)
-	y = (float32(common.ScreenHeight)-h)/2 + 24
+	y = common.TableMatY + (common.TableMatH-h)/2
 	return
 }
 
 func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
+	if s.confirmDeleteSlot >= 0 {
+		s.confirmNoBtn.Update(context)
+		s.confirmYesBtn.Update(context)
+		if s.confirmYesBtn.Clicked() {
+			common.DeleteSave(s.confirmDeleteSlot)
+			s.confirmDeleteSlot = -1
+		} else if s.confirmNoBtn.Clicked() || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+			s.confirmDeleteSlot = -1
+		}
+		return nil
+	}
 	if s.dialog.open {
 		s.dialog.Update(context)
 		if s.dialog.confirmed {
@@ -133,15 +172,9 @@ func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
 }
 
 func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
-	common.DrawLinenBackground(screen)
+	screen.DrawImage(s.background, nil)
 
-	const headerH float32 = 64
-	common.DrawSceneHeader(screen, headerH)
-
-	s.text.SetColor(common.TitleColor)
-	s.text.SetSize(30)
-	s.text.SetAlign(etxt.Center)
-	s.text.Draw(screen, "Select Save Slot", common.ScreenWidth/2, 32)
+	common.DrawTitlePill(screen, s.text, "Select Save Slot", float32(common.ScreenWidth)/2, 16, 260, 44)
 	s.backBtn.Draw(screen)
 
 	data := common.GetSaveData()
@@ -156,10 +189,44 @@ func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext
 	}
 
 	s.dialog.Draw(screen, s.text)
+	if s.confirmDeleteSlot >= 0 && s.confirmDeleteSlot < common.NumSaveSlots {
+		s.drawDeleteConfirm(screen, &data.Slots[s.confirmDeleteSlot])
+	}
+}
+
+func (s *SaveSlotsScene) drawDeleteConfirm(screen *ebiten.Image, slot *common.SaveSlot) {
+	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), float32(common.ScreenHeight), color.NRGBA{R: 12, G: 7, B: 4, A: 175}, false)
+
+	const cw float32 = 430
+	const ch float32 = 205
+	cx := (float32(common.ScreenWidth) - cw) / 2
+	cy := (float32(common.ScreenHeight) - ch) / 2
+	common.DrawGradientRoundedPanel(screen, cx, cy, cw, ch, 16, common.TableParchTop, common.TableParchBot, 2.5, common.TableGoldBorder, true)
+
+	s.text.SetAlign(etxt.Center)
+	s.text.SetColor(common.TableInkDark)
+	s.text.SetSize(22)
+	s.text.Draw(screen, "Delete Save Slot?", common.ScreenWidth/2, int(cy+42))
+
+	s.text.SetColor(common.TableInkScore)
+	s.text.SetSize(15)
+	s.text.Draw(screen, fmt.Sprintf(`Delete "%s"? This cannot be undone.`, slot.Name), common.ScreenWidth/2, int(cy+86))
+
+	const gap float32 = 16
+	totalW := s.confirmNoBtn.Width() + gap + s.confirmYesBtn.Width()
+	btnY := cy + ch - 24 - s.confirmNoBtn.Height()
+	s.confirmNoBtn.X = cx + (cw-totalW)/2
+	s.confirmNoBtn.Y = btnY
+	s.confirmYesBtn.X = s.confirmNoBtn.X + s.confirmNoBtn.Width() + gap
+	s.confirmYesBtn.Y = btnY
+
+	s.confirmNoBtn.Draw(screen)
+	s.confirmYesBtn.Draw(screen)
 }
 
 func (s *SaveSlotsScene) drawEmptySlot(screen *ebiten.Image, idx int, x, y, w, h float32) {
-	common.DrawGradientRoundedPanel(screen, x, y, w, h, 20, slotEmptyBg, slotWellTop, 2.5, slotLabelColor, false)
+	common.DrawGradientRoundedPanel(screen, x, y, w, h, 20, slotEmptyBg, slotWellTop, 0, nil, false)
+	common.DrawDashedRoundedRect(screen, x+1, y+1, w-2, h-2, 19, common.TableMatBorder)
 
 	cx := int(x + w/2)
 	s.text.SetAlign(etxt.Center)

@@ -105,7 +105,13 @@ func (s *Slider) setValueFromX(mx float32) {
 	s.Value = steppedValue
 }
 
-func (s *Slider) Update() {
+func (s *Slider) Update() bool {
+	prevHovered := s.hovered
+	prevDragging := s.dragging
+	prevValue := s.Value
+	prevHoverProgress := s.hoverProgress
+	prevActiveProgress := s.activeProgress
+
 	mx, my := ebiten.CursorPosition()
 	fmx, fmy := float32(mx), float32(my)
 
@@ -159,6 +165,12 @@ func (s *Slider) Update() {
 	if float64(math.Abs(float64(activeTarget-s.activeProgress))) < 0.01 {
 		s.activeProgress = activeTarget
 	}
+
+	return s.hovered != prevHovered ||
+		s.dragging != prevDragging ||
+		s.Value != prevValue ||
+		s.hoverProgress != prevHoverProgress ||
+		s.activeProgress != prevActiveProgress
 }
 
 func (s *Slider) Draw(screen *ebiten.Image) {

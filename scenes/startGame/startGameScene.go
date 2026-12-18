@@ -140,7 +140,12 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 		keys = append(keys, img.key)
 	}
 
-	bg := buildGalleryBackground()
+	bg := common.BuildTabletopBackground(common.TabletopProps{
+		TopLeft:  "props/prop_cookies.png",
+		BotLeft:  "props/prop_coffee.png",
+		TopRight: "props/prop_box.png",
+		BotRight: "props/prop_candle.png",
+	}, galMatX, galMatY, galMatW, galMatH, true)
 
 	tapeImg := ebiten.NewImage(61, 21)
 	common.DrawRoundedPanel(tapeImg, 2.5, 3.5, 55, 14, 2, color.NRGBA{R: 20, G: 12, B: 6, A: 48}, 0, nil, false)
@@ -184,172 +189,6 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 
 	s.setCategory(0)
 	return s
-}
-
-func buildGalleryBackground() *ebiten.Image {
-	bg := ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
-	common.DrawWoodBackground(bg)
-
-	// Evening lamplight center glow + rolled-back corner vignette + subtle top/bottom/left/right edge fade
-	const lw, lh = 160, 90
-	lightImg := image.NewRGBA(image.Rect(0, 0, lw, lh))
-	for y := 0; y < lh; y++ {
-		ny := (float64(y)/float64(lh) - 0.45) / 0.55
-		ey := math.Abs(float64(y)/float64(lh)-0.5) * 2.0
-		for x := 0; x < lw; x++ {
-			nx := (float64(x)/float64(lw) - 0.50) / 0.55
-			ex := math.Abs(float64(x)/float64(lw)-0.5) * 2.0
-			d := math.Hypot(nx, ny)
-			var r, g, b, a uint8
-			if d < 0.72 {
-				// Warm honey-amber center glow
-				t := 1.0 - d/0.72
-				t = t * t
-				r, g, b = 255, 220, 150
-				a = uint8(82 * t)
-			} else {
-				// Rolled-back corner vignette
-				t := math.Min(1.0, (d-0.72)/0.65)
-				t = t * t
-				r, g, b = 18, 9, 4
-				a = uint8(195 * t)
-			}
-
-			// Extra darkness along top, bottom, left, and right outer edges
-			edgeX := math.Max(0, (ex-0.76)/0.24)
-			edgeY := math.Max(0, (ey-0.84)/0.16)
-			edgeT := math.Max(edgeX*edgeX, edgeY*edgeY)
-			if edgeT > 0 {
-				edgeA := uint8(150 * edgeT)
-				if edgeA > a {
-					r, g, b, a = 20, 11, 5, edgeA
-				}
-			}
-
-			// Premultiply alpha
-			af := float64(a) / 255.0
-			lightImg.SetRGBA(x, y, color.RGBA{
-				R: uint8(float64(r) * af),
-				G: uint8(float64(g) * af),
-				B: uint8(float64(b) * af),
-				A: a,
-			})
-		}
-	}
-	ebLight := ebiten.NewImageFromImage(lightImg)
-	var lightOpt ebiten.DrawImageOptions
-	lightOpt.GeoM.Scale(float64(common.ScreenWidth)/lw, float64(common.ScreenHeight)/lh)
-	lightOpt.Filter = ebiten.FilterLinear
-	bg.DrawImage(ebLight, &lightOpt)
-	ebLight.Deallocate()
-
-	// Feathered tabletop props on the dark-walnut side margins
-	drawProp(bg, "props/prop_cookies.png", -4, 155, 160)
-	drawProp(bg, "props/prop_coffee.png", -4, float64(common.ScreenHeight)-172, 160)
-	drawProp(bg, "props/prop_box.png", float64(common.ScreenWidth)-156, 155, 160)
-	drawProp(bg, "props/prop_candle.png", float64(common.ScreenWidth)-156, float64(common.ScreenHeight)-172, 160)
-
-	// Loose wooden jigsaw pieces on the table
-	drawLoosePiece(bg, 72, 345, -0.30, psGoldFill, psGoldBorder)
-	drawLoosePiece(bg, float32(common.ScreenWidth)-72, 345, 0.36, color.RGBA{R: 85, G: 140, B: 89, A: 255}, color.RGBA{R: 38, G: 77, B: 41, A: 255})
-	drawLoosePiece(bg, 598, 34, 0.20, psGoldTop, psGoldBorder)
-
-	// Stitched felt tabletop mat framing the puzzle gallery
-	common.DrawRoundedPanel(bg, galMatX, galMatY, galMatW, galMatH, 18, psMatBg, 2, psMatBorder, false)
-	drawDashedRoundedRect(bg, galMatX+6, galMatY+6, galMatW-12, galMatH-12, 13, psMatStitch)
-
-	return bg
-}
-
-func drawProp(dst *ebiten.Image, assetPath string, x, y, size float64) {
-	f, err := assets.Assets.Open(assetPath)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	img, err := decodeImage(f)
-	if err != nil {
-		return
-	}
-	defer img.Deallocate()
-	var op ebiten.DrawImageOptions
-	op.GeoM.Scale(size/float64(img.Bounds().Dx()), size/float64(img.Bounds().Dy()))
-	op.GeoM.Translate(x, y)
-	op.Filter = ebiten.FilterLinear
-	dst.DrawImage(img, &op)
-}
-
-func drawLoosePiece(dst *ebiten.Image, cx, cy, angle float32, fill, border color.RGBA) {
-	const s float32 = 16
-	var p vector.Path
-	p.MoveTo(-s, -s)
-	p.LineTo(-4, -s)
-	p.CubicTo(-4, -s-8, 4, -s-8, 4, -s)
-	p.LineTo(s, -s)
-	p.LineTo(s, -4)
-	p.CubicTo(s+8, -4, s+8, 4, s, 4)
-	p.LineTo(s, s)
-	p.LineTo(-s, s)
-	p.LineTo(-s, 4)
-	p.CubicTo(-s+7, 4, -s+7, -4, -s, -4)
-	p.Close()
-
-	// Rotate & translate into a small temp image
-	tmp := ebiten.NewImage(56, 56)
-	var m ebiten.GeoM
-	m.Rotate(float64(angle))
-	m.Translate(28, 28)
-
-	var tp vector.Path
-	// Transform vertices via DrawImage of unrotated piece
-	common.FillPathWithColor(tmp, &p, 28, 28, fill, true)
-	common.StrokePathWithColor(tmp, &p, 28, 28, 1.8, border, true)
-	_ = tp
-
-	var op ebiten.DrawImageOptions
-	op.GeoM.Translate(-28, -28)
-	op.GeoM.Rotate(float64(angle))
-	op.GeoM.Translate(float64(cx), float64(cy))
-	op.Filter = ebiten.FilterLinear
-	dst.DrawImage(tmp, &op)
-	tmp.Deallocate()
-	_ = m
-}
-
-func drawDashedRoundedRect(dst *ebiten.Image, x, y, w, h, r float32, col color.Color) {
-	const dash float32 = 8
-	const gap float32 = 6
-	for px := x + r; px < x+w-r; px += dash + gap {
-		end := min(px+dash, x+w-r)
-		vector.StrokeLine(dst, px, y, end, y, 1, col, false)
-		vector.StrokeLine(dst, px, y+h, end, y+h, 1, col, false)
-	}
-	for py := y + r; py < y+h-r; py += dash + gap {
-		end := min(py+dash, y+h-r)
-		vector.StrokeLine(dst, x, py, x, end, 1, col, false)
-		vector.StrokeLine(dst, x+w, py, x+w, end, 1, col, false)
-	}
-
-	// Dashed corner arcs
-	rgba := color.RGBAModel.Convert(col).(color.RGBA)
-	type corner struct {
-		cx, cy, startAngle float32
-	}
-	corners := [4]corner{
-		{x + r, y + r, math.Pi},
-		{x + w - r, y + r, 1.5 * math.Pi},
-		{x + w - r, y + h - r, 0},
-		{x + r, y + h - r, 0.5 * math.Pi},
-	}
-	const arcStep = 0.28
-	for _, c := range corners {
-		for a := float32(0); a < math.Pi/2; a += arcStep * 1.6 {
-			end := min(a+arcStep, math.Pi/2)
-			var p vector.Path
-			p.Arc(c.cx, c.cy, r, c.startAngle+a, c.startAngle+end, vector.Clockwise)
-			common.StrokePathWithColor(dst, &p, 0, 0, 1, rgba, true)
-		}
-	}
 }
 
 func titleCase(s string) string {
@@ -559,8 +398,8 @@ func (s *StartGameScene) drawTopHUD(screen *ebiten.Image, slot *common.SaveSlot)
 	const capW float32 = 500
 	capX := galMatX + galMatW - capW
 	common.DrawGradientRoundedPanel(screen, capX, hudY, capW, hudH, hudH/2, psGoldTop, psGoldBot, 2, psGoldBorder, true)
-	drawBrassRivet(screen, capX+10, hudY+hudH/2, 3.5)
-	drawBrassRivet(screen, capX+capW-10, hudY+hudH/2, 3.5)
+	common.DrawBrassRivet(screen, capX+10, hudY+hudH/2, 3.5)
+	common.DrawBrassRivet(screen, capX+capW-10, hudY+hudH/2, 3.5)
 
 	const wellH float32 = 34
 	wellY := hudY + (hudH-wellH)/2
@@ -620,8 +459,8 @@ func (s *StartGameScene) drawCategoryBar(screen *ebiten.Image) {
 	const pillW float32 = 176
 	const pillH float32 = 38
 	common.DrawGradientRoundedPanel(screen, pillX, pillY, pillW, pillH, 12, psWellTop, psWellBot, 1.5, psGoldBorder, true)
-	drawBrassRivet(screen, pillX+12, pillY+pillH/2, 3)
-	drawBrassRivet(screen, pillX+pillW-12, pillY+pillH/2, 3)
+	common.DrawBrassRivet(screen, pillX+12, pillY+pillH/2, 3)
+	common.DrawBrassRivet(screen, pillX+pillW-12, pillY+pillH/2, 3)
 
 	s.text.SetColor(psValueColor)
 	s.text.SetSize(17)
@@ -904,13 +743,6 @@ func drawJigsawOverlay(dst *ebiten.Image, x, y, w, h float32) {
 		p.LineTo(x+w, cy)
 		common.StrokePathWithColor(dst, &p, 0, 0, 1.1, seam, true)
 	}
-}
-
-func drawBrassRivet(dst *ebiten.Image, cx, cy, r float32) {
-	var p vector.Path
-	p.Arc(cx, cy, r, 0, 2*math.Pi, vector.Clockwise)
-	common.FillPathWithColor(dst, &p, 0, 0, psGoldFill, true)
-	common.StrokePathWithColor(dst, &p, 0, 0, 1.2, psGoldBorder, true)
 }
 
 func (s *StartGameScene) drawDifficultyBadge(screen *ebiten.Image, difficulty string, thumbX, thumbY, thumbH float32) {

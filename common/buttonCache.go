@@ -22,6 +22,7 @@ const (
 	ButtonColorPrimary ButtonColor = iota
 	ButtonColorSecondary
 	ButtonColorGold
+	ButtonColorEmerald
 )
 
 type ButtonType int
@@ -62,12 +63,15 @@ var buttonColorDefs = map[ButtonColor]buttonColorDef{
 		shadowColor: ShadowColor,
 	},
 	ButtonColorSecondary: {
-		color:       SecondaryButtonColor,
-		hoverColor:  SecondaryButtonHoverColor,
-		activeColor: SecondaryButtonActiveColor,
-		shadowColor: ShadowColor,
-		borderColor: BorderColor,
-		borderWidth: 1.5,
+		color:             color.RGBA{R: 247, G: 236, B: 218, A: 255},
+		bottomColor:       color.RGBA{R: 231, G: 214, B: 186, A: 255},
+		hoverColor:        color.RGBA{R: 255, G: 246, B: 232, A: 255},
+		hoverBottomColor:  color.RGBA{R: 238, G: 222, B: 196, A: 255},
+		activeColor:       color.RGBA{R: 231, G: 214, B: 186, A: 255},
+		activeBottomColor: color.RGBA{R: 212, G: 191, B: 155, A: 255},
+		shadowColor:       ShadowColor,
+		borderColor:       color.RGBA{R: 128, G: 80, B: 27, A: 255},
+		borderWidth:       1.5,
 	},
 	ButtonColorGold: {
 		color:             color.RGBA{R: 246, G: 195, B: 88, A: 255},
@@ -78,6 +82,17 @@ var buttonColorDefs = map[ButtonColor]buttonColorDef{
 		activeBottomColor: color.RGBA{R: 158, G: 95, B: 18, A: 255},
 		shadowColor:       ShadowColor,
 		borderColor:       color.RGBA{R: 122, G: 72, B: 16, A: 255},
+		borderWidth:       1.5,
+	},
+	ButtonColorEmerald: {
+		color:             color.RGBA{R: 73, G: 168, B: 104, A: 255},
+		bottomColor:       color.RGBA{R: 42, G: 120, B: 68, A: 255},
+		hoverColor:        color.RGBA{R: 87, G: 188, B: 120, A: 255},
+		hoverBottomColor:  color.RGBA{R: 51, G: 140, B: 81, A: 255},
+		activeColor:       color.RGBA{R: 53, G: 140, B: 82, A: 255},
+		activeBottomColor: color.RGBA{R: 32, G: 93, B: 52, A: 255},
+		shadowColor:       ShadowColor,
+		borderColor:       color.RGBA{R: 22, G: 71, B: 39, A: 255},
 		borderWidth:       1.5,
 	},
 }

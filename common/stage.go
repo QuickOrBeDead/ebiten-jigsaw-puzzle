@@ -23,10 +23,14 @@ func (s *Stage) Add(w Widget) {
 	s.widgets = append(s.widgets, w)
 }
 
-func (s *Stage) Update(ctx *SceneContext) {
+func (s *Stage) Update(ctx *SceneContext) bool {
+	changed := false
 	for _, w := range s.widgets {
-		w.Update(ctx)
+		if w.Update(ctx) {
+			changed = true
+		}
 	}
+	return changed
 }
 
 // DrawAll draws every widget onto dst (used during full frame recomposition).
