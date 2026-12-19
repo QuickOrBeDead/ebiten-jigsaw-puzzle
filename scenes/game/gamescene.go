@@ -275,6 +275,7 @@ func (g *GameScene) triggerHint() {
 	g.hintPair = [2]*piece.Piece{a, b}
 	g.hintUntil = now.Add(4 * time.Second)
 	g.hintsUsed++
+	g.resetCombo()
 	g.frame.MarkDirty()
 }
 
