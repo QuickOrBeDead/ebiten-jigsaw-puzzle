@@ -23,6 +23,7 @@ type GameScene struct {
 	endTime           int64
 	isPuzzleCompleted bool
 	scoreSummary      scoreBreakdown
+	nextPuzzle        *nextPuzzleInfo
 	puzzleImage       *ebiten.Image
 	showGhost         bool
 	showImage         bool
@@ -171,6 +172,7 @@ func (g *GameScene) Init() {
 	g.puzzle = pp.CreatePuzzle(g.gameImage.GetPieceCount())
 	g.hud.SetPieceCount(g.puzzle.PieceCount)
 	g.isPuzzleCompleted = false
+	g.nextPuzzle = nil
 	g.showGhost = false
 	g.showImage = false
 	g.startTime = time.Now().Unix()
@@ -286,6 +288,7 @@ func (g *GameScene) updateProgress(now time.Time) {
 		g.setElapsedTime(g.endTime - g.startTime)
 		g.onProgress.Emit(100)
 		g.calculateFinalScore()
+		g.loadNextPuzzle()
 		g.frame.MarkDirty()
 		if common.AudioManager != nil {
 			common.AudioManager.PlayComplete()
