@@ -81,10 +81,11 @@ type GameHUD struct {
 	pieceCount int
 	stars      int
 
-	displayScore float64
-	scoreTween   common.Tween
-	comboTween   common.Tween
-	starTweens   [3]common.Tween
+	displayScore  float64
+	scoreTween    common.Tween
+	comboTween    common.Tween
+	starTweens    [3]common.Tween
+	deferredStars [3]bool
 }
 
 func newGameHUD(textR *common.TextRenderer) GameHUD {
@@ -169,11 +170,51 @@ func (h *GameHUD) updateStars() {
 		} else if stars == 0 {
 			for i := range h.starTweens {
 				h.starTweens[i].Stop()
+				h.deferredStars[i] = false
 			}
 		}
 		h.stars = stars
 		h.progress.MarkDirty()
 	}
+}
+
+func (h *GameHUD) Stars() int {
+	return h.stars
+}
+
+// DeferStarPop holds a newly earned star unlit until a flying star lands on it.
+func (h *GameHUD) DeferStarPop(starIdx int) {
+	if starIdx < 0 || starIdx >= len(h.starTweens) {
+		return
+	}
+	h.starTweens[starIdx].Stop()
+	h.deferredStars[starIdx] = true
+	h.progress.MarkDirty()
+}
+
+// TriggerStarPop lights a deferred star and plays its bounce + halo animation.
+func (h *GameHUD) TriggerStarPop(starIdx int) {
+	if starIdx < 0 || starIdx >= len(h.starTweens) {
+		return
+	}
+	h.deferredStars[starIdx] = false
+	h.starTweens[starIdx].Start(0, 1, 0.36, common.EaseOutCubic)
+	h.progress.MarkDirty()
+}
+
+// StarScreenPos returns the screen-space center of HUD star milestone starIdx (0..2).
+func (h *GameHUD) StarScreenPos(starIdx int) (float64, float64) {
+	positions := starBarPositions(h.pieceCount)
+	if starIdx < 0 {
+		starIdx = 0
+	} else if starIdx >= len(positions) {
+		starIdx = len(positions) - 1
+	}
+	const fillX = float64(progressTrackX + progressFillInset)
+	const fillY = float64(progressTrackY - progressTrayY + progressFillInset)
+	sx := float64(hudX) + fillX + float64(progressFillMaxW)*float64(positions[starIdx])
+	sy := float64(hudY+progressTrayY) + fillY + 19
+	return sx, sy
 }
 
 func (h *GameHUD) UpdateTweens(dt float64) bool {
@@ -272,7 +313,7 @@ func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 		sy := fillY + 19
 		vector.FillRect(dst, sx-1, fillY+5, 2, 7, hudGoldFill, false)
 		fillClr := hudWellFill
-		if h.stars >= i+1 {
+		if h.stars >= i+1 && !h.deferredStars[i] {
 			fillClr = hudGoldLit
 		}
 		outerR := float32(10)

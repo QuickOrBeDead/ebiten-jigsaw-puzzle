@@ -80,7 +80,12 @@ func (g *GameScene) handlePieceDrop(mx, my int) bool {
 
 	g.incrementMoves()
 	if g.puzzle.GroupCount() < groupsBefore {
+		starsBefore := g.hud.Stars()
 		g.incrementScore()
+		starsAfter := g.hud.Stars()
+		if starsAfter > starsBefore {
+			g.spawnFlyingStars(mx, my, starsBefore, starsAfter)
+		}
 		g.incrementCombo()
 		g.onProgress.Emit(g.puzzle.GetCompletePercentage())
 		if common.AudioManager != nil {
@@ -137,4 +142,90 @@ func (g *GameScene) drawHintHighlight(dst *ebiten.Image, p *piece.Piece, pulse f
 	}
 	common.DrawRoundedPanel(dst, x-3, y-3, w+6, h+6, 10, color.RGBA{}, 4, glowColor, true)
 	common.DrawRoundedPanel(dst, x, y, w, h, 8, color.RGBA{}, 2.5, common.TableGoldLit, true)
+}
+
+type flyingStar struct {
+	starIdx  int
+	startX   float64
+	startY   float64
+	ctrlX    float64
+	ctrlY    float64
+	endX     float64
+	endY     float64
+	popTween common.Tween
+	flyTween common.Tween
+	landed   bool
+}
+
+func (g *GameScene) spawnFlyingStars(mx, my, starsBefore, starsAfter int) {
+	for i := starsBefore; i < starsAfter && i < 3; i++ {
+		g.hud.DeferStarPop(i)
+		endX, endY := g.hud.StarScreenPos(i)
+		startX, startY := float64(mx), float64(my)
+		ctrlX := (startX + endX) * 0.5
+		if math.Abs(endX-startX) < 90 {
+			ctrlX = startX + 90
+		}
+		ctrlY := min(startY, endY) - 70
+		delay := float64(i-starsBefore) * 0.09
+
+		fs := flyingStar{
+			starIdx: i,
+			startX:  startX,
+			startY:  startY,
+			ctrlX:   ctrlX,
+			ctrlY:   ctrlY,
+			endX:    endX,
+			endY:    endY,
+		}
+		fs.popTween.StartDelayed(0, 2.5, 0.25, delay, common.EaseOutBack)
+		fs.flyTween.StartDelayed(0, 1, 1, delay+0.25, common.EaseInOutQuad)
+		g.flyingStars = append(g.flyingStars, fs)
+	}
+}
+
+func (g *GameScene) updateFlyingStars(dt float64) bool {
+	if len(g.flyingStars) == 0 {
+		return false
+	}
+	w := 0
+	for i := range g.flyingStars {
+		fs := &g.flyingStars[i]
+		fs.popTween.Update(dt)
+		stillFlying := fs.flyTween.Update(dt)
+		if !stillFlying && !fs.landed {
+			fs.landed = true
+			g.hud.TriggerStarPop(fs.starIdx)
+			continue
+		}
+		if !fs.landed {
+			g.flyingStars[w] = *fs
+			w++
+		}
+	}
+	g.flyingStars = g.flyingStars[:w]
+	return true
+}
+
+func (g *GameScene) drawFlyingStars(dst *ebiten.Image) {
+	for i := range g.flyingStars {
+		fs := &g.flyingStars[i]
+		t := fs.flyTween.Value()
+		inv := 1 - t
+		x := inv*inv*fs.startX + 2*inv*t*fs.ctrlX + t*t*fs.endX
+		y := inv*inv*fs.startY + 2*inv*t*fs.ctrlY + t*t*fs.endY
+
+		var scale float64
+		if fs.flyTween.Progress() > 0 {
+			scale = 1.35 - 0.80*t
+		} else {
+			scale = max(0, fs.popTween.Value())
+		}
+		if scale <= 0.02 {
+			continue
+		}
+		outerR := float32(20 * scale)
+		innerR := float32(9 * scale)
+		common.DrawStar(dst, float32(x), float32(y), outerR, innerR, hudGoldLit, 2.5, hudGoldBorder)
+	}
 }

@@ -47,8 +47,9 @@ type GameScene struct {
 	lastTimeUpdate int64
 	elapsedTimeStr string
 
-	ghostTween common.Tween
-	ghostAlpha float64
+	ghostTween  common.Tween
+	ghostAlpha  float64
+	flyingStars []flyingStar
 
 	ghostViewed bool
 	hintsUsed   int32
@@ -192,6 +193,7 @@ func (g *GameScene) Init() {
 	g.hintsUsed = 0
 	g.hintPair = [2]*piece.Piece{}
 	g.hintUntil = time.Time{}
+	g.flyingStars = nil
 	g.onProgress.Emit(0)
 
 	g.resetCombo()
@@ -239,6 +241,10 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 	}
 	if g.hud.UpdateTweens(dt) {
 		hasInput = true
+	}
+	if g.updateFlyingStars(dt) {
+		hasInput = true
+		g.frame.MarkDirty()
 	}
 	if g.updateHint(now) {
 		hasInput = true
@@ -348,6 +354,7 @@ func (g *GameScene) renderFrame(dst *ebiten.Image) {
 	g.drawBoard(dst)
 	g.drawFooter(dst)
 	g.stage.DrawAll(dst)
+	g.drawFlyingStars(dst)
 	if g.isPuzzleCompleted {
 		g.drawCompletionBanner(dst)
 	}
