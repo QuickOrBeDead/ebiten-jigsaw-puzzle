@@ -20,6 +20,7 @@ const (
 	SoundDrop
 	SoundSnap
 	SoundComplete
+	SoundStar
 )
 
 type audioManager struct {
@@ -49,6 +50,7 @@ func (am *audioManager) loadSounds() {
 		{SoundDrop, "drop"},
 		{SoundSnap, "snap"},
 		{SoundComplete, "complete"},
+		{SoundStar, "star"},
 	}
 	for _, e := range entries {
 		data := loadAudioFile(e.name)
@@ -123,3 +125,4 @@ func (am *audioManager) PlayClick()    { am.Play(SoundClick) }
 func (am *audioManager) PlayDrop()     { am.Play(SoundDrop) }
 func (am *audioManager) PlaySnap()     { am.Play(SoundSnap) }
 func (am *audioManager) PlayComplete() { am.Play(SoundComplete) }
+func (am *audioManager) PlayStar()     { am.Play(SoundStar) }

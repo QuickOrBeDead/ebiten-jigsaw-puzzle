@@ -196,6 +196,9 @@ func (g *GameScene) updateFlyingStars(dt float64) bool {
 		if !stillFlying && !fs.landed {
 			fs.landed = true
 			g.hud.TriggerStarPop(fs.starIdx)
+			if common.AudioManager != nil {
+				common.AudioManager.PlayStar()
+			}
 			continue
 		}
 		if !fs.landed {
