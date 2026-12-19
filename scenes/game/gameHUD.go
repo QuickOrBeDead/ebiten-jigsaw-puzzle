@@ -27,12 +27,12 @@ const (
 	scoreX, scoreW = 186, 150
 	comboX, comboW = 352, 100
 
-	progressTrayW     = 340
+	progressTrayW     = 360
 	progressTrayH     = 55
 	progressTrayX     = (hudW - progressTrayW) / 2
 	progressTrayY     = 50
 	progressBarH      = 12
-	progressTrackW    = progressTrayW - 10
+	progressTrackW    = progressTrayW - 24
 	progressTrackX    = (hudW - progressTrackW) / 2
 	progressTrackY    = progressTrayY + 10
 	progressFillInset = 1
@@ -55,7 +55,6 @@ var (
 	hudFillBot        = color.RGBA{R: 36, G: 138, B: 61, A: 255}   // #248A3D
 )
 
-var hudStarThresholds = [3]int{25, 60, 95}
 var hudTextBgRect = image.Rect(hudX, hudY, hudX+hudW, hudY+progressTrayY)
 var hudProgressBgRect = image.Rect(hudX, hudY+progressTrayY, hudX+hudW, hudY+hudH)
 
@@ -97,6 +96,7 @@ func (h *GameHUD) SetPieceCount(pieceCount int) {
 		return
 	}
 	h.pieceCount = pieceCount
+	h.progress.MarkDirty()
 	h.updateStars()
 }
 
@@ -106,6 +106,7 @@ func (h *GameHUD) SetScore(score int32) {
 	}
 	h.score = score
 	h.text.MarkDirty()
+	h.progress.MarkDirty()
 	h.updateStars()
 }
 
@@ -136,13 +137,14 @@ func (h *GameHUD) SetProgress(pct int) {
 }
 
 func (h *GameHUD) updateStars() {
+	oneStar := int32(h.pieceCount) * 50
 	twoStar, threeStar := starThresholds(h.pieceCount)
 	stars := 0
 	if h.score >= threeStar {
 		stars = 3
 	} else if h.score >= twoStar {
 		stars = 2
-	} else if h.pct >= 100 {
+	} else if (h.pieceCount > 0 && h.score >= oneStar) || h.pct >= 100 {
 		stars = 1
 	}
 	if stars != h.stars {
@@ -166,22 +168,45 @@ func (h *GameHUD) renderText(dst *ebiten.Image) {
 	h.textR.Draw(dst, "x"+strconv.FormatInt(int64(h.combo), 10), comboX+comboW-wellPadX, mainBarCenterY)
 }
 
+func starBarPositions(pieceCount int) [3]float32 {
+	if pieceCount <= 0 {
+		return [3]float32{0.15, 0.50, 1.0}
+	}
+	oneStar := float32(pieceCount) * 50
+	twoStar, threeStar := starThresholds(pieceCount)
+	maxScore := float32(threeStar)
+	return [3]float32{
+		min(1.0, oneStar/maxScore),
+		min(1.0, float32(twoStar)/maxScore),
+		1.0,
+	}
+}
+
 func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 	const fillX float32 = progressTrackX + progressFillInset
 	const fillY float32 = progressTrackY - progressTrayY + progressFillInset
-	fillW := float32(progressFillMaxW) * float32(h.pct) / 100.0
+
+	_, threeStar := starThresholds(h.pieceCount)
+	ratio := float32(0)
+	if threeStar > 0 {
+		ratio = min(1.0, max(0, float32(h.score)/float32(threeStar)))
+	}
+	fillW := float32(progressFillMaxW) * ratio
 	if fillW > 0 {
 		radius := min(float32(4), fillW/2)
 		common.DrawGradientRoundedPanel(dst, fillX, fillY, fillW, progressFillH, radius, hudFillTop, hudFillBot, 0, nil, false)
 	}
 
-	for i, threshold := range hudStarThresholds {
-		if h.stars < i+1 {
-			continue
-		}
-		sx := fillX + float32(progressFillMaxW)*float32(threshold)/100.0
+	positions := starBarPositions(h.pieceCount)
+	for i, pos := range positions {
+		sx := fillX + float32(progressFillMaxW)*pos
 		sy := fillY + 19
-		common.DrawStar(dst, sx, sy, 10, 4.5, hudGoldLit, 1.5, hudGoldFill)
+		vector.FillRect(dst, sx-1, fillY+5, 2, 7, hudGoldFill, false)
+		fillClr := hudWellFill
+		if h.stars >= i+1 {
+			fillClr = hudGoldLit
+		}
+		common.DrawStar(dst, sx, sy, 10, 4.5, fillClr, 1.5, hudGoldFill)
 	}
 }
 
@@ -191,16 +216,8 @@ func buildHUDFrameCache(text *common.TextRenderer) *ebiten.Image {
 	// 1. Hanging progress tray
 	common.DrawGradientRoundedPanel(img, progressTrayX, progressTrayY, progressTrayW, progressTrayH, 10, hudGoldFill, hudGoldBottom, 1.5, hudGoldBorder, true)
 
-	// Progress bar track + unlit star milestones & hangers
+	// Progress bar track (star milestones are rendered dynamically per piece count)
 	common.DrawGradientRoundedPanel(img, progressTrackX, progressTrackY, progressTrackW, progressBarH, 8, hudWellTop, hudWellBottom, 1, hudGoldBorder, false)
-	const localFillX float32 = progressTrackX + progressFillInset
-	const localFillY float32 = progressTrackY + progressFillInset
-	for _, threshold := range hudStarThresholds {
-		sx := localFillX + float32(progressFillMaxW)*float32(threshold)/100.0
-		sy := localFillY + 19
-		vector.FillRect(img, sx-1, localFillY+5, 2, 7, hudGoldFill, false)
-		common.DrawStar(img, sx, sy, 10, 4.5, hudWellFill, 1.5, hudGoldFill)
-	}
 
 	// 2. Main bar + 3 dark inset wells
 	common.DrawGradientRoundedPanel(img, 15, 2, 460, 50, 23, hudGoldTop, hudGoldBottom, 1.5, hudGoldBorder, true)
