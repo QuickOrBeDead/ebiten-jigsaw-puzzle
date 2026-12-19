@@ -97,9 +97,9 @@ func (g *GameScene) handlePieceDrop(mx, my int) bool {
 }
 
 func (g *GameScene) drawBoard(dst *ebiten.Image) {
-	if g.showGhost {
+	if g.ghostAlpha > 0.005 {
 		opt := &ebiten.DrawImageOptions{}
-		opt.ColorScale.Scale(1, 1, 1, 0.35)
+		opt.ColorScale.Scale(1, 1, 1, float32(g.ghostAlpha))
 		opt.GeoM.Translate(
 			(float64(common.ScreenWidth)-float64(g.puzzleImage.Bounds().Dx()))/2,
 			(float64(common.ScreenHeight)-float64(g.puzzleImage.Bounds().Dy()))/2,

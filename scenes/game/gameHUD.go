@@ -80,6 +80,11 @@ type GameHUD struct {
 	pct        int
 	pieceCount int
 	stars      int
+
+	displayScore float64
+	scoreTween   common.Tween
+	comboTween   common.Tween
+	starTweens   [3]common.Tween
 }
 
 func newGameHUD(textR *common.TextRenderer) GameHUD {
@@ -105,6 +110,12 @@ func (h *GameHUD) SetScore(score int32) {
 		return
 	}
 	h.score = score
+	if score == 0 {
+		h.displayScore = 0
+		h.scoreTween.Stop()
+	} else {
+		h.scoreTween.Start(h.displayScore, float64(score), 0.28, common.EaseOutCubic)
+	}
 	h.text.MarkDirty()
 	h.progress.MarkDirty()
 	h.updateStars()
@@ -113,6 +124,9 @@ func (h *GameHUD) SetScore(score int32) {
 func (h *GameHUD) SetCombo(combo int32) {
 	if h.combo == combo {
 		return
+	}
+	if combo > h.combo && combo > 1 {
+		h.comboTween.Start(0, 1, 0.22, common.EaseOutCubic)
 	}
 	h.combo = combo
 	h.text.MarkDirty()
@@ -148,9 +162,48 @@ func (h *GameHUD) updateStars() {
 		stars = 1
 	}
 	if stars != h.stars {
+		if stars > h.stars {
+			for i := h.stars; i < stars && i < len(h.starTweens); i++ {
+				h.starTweens[i].Start(0, 1, 0.36, common.EaseOutCubic)
+			}
+		} else if stars == 0 {
+			for i := range h.starTweens {
+				h.starTweens[i].Stop()
+			}
+		}
 		h.stars = stars
 		h.progress.MarkDirty()
 	}
+}
+
+func (h *GameHUD) UpdateTweens(dt float64) bool {
+	active := false
+	if h.scoreTween.Active() {
+		h.scoreTween.Update(dt)
+		h.displayScore = h.scoreTween.Value()
+		h.text.MarkDirty()
+		h.progress.MarkDirty()
+		if h.scoreTween.Active() {
+			active = true
+		}
+	}
+	if h.comboTween.Active() {
+		h.comboTween.Update(dt)
+		h.text.MarkDirty()
+		if h.comboTween.Active() {
+			active = true
+		}
+	}
+	for i := range h.starTweens {
+		if h.starTweens[i].Active() {
+			h.starTweens[i].Update(dt)
+			h.progress.MarkDirty()
+			if h.starTweens[i].Active() {
+				active = true
+			}
+		}
+	}
+	return active
 }
 
 func (h *GameHUD) AddToStage(stage *common.Stage) {
@@ -159,13 +212,25 @@ func (h *GameHUD) AddToStage(stage *common.Stage) {
 }
 
 func (h *GameHUD) renderText(dst *ebiten.Image) {
+	shownScore := int64(h.score)
+	if h.scoreTween.Active() {
+		shownScore = int64(math.Round(h.displayScore))
+	}
 	h.textR.SetAlign(etxt.Right)
 	h.textR.SetSize(16)
 	h.textR.SetColor(hudWellValueColor)
 	h.textR.Draw(dst, h.elapsed, timeX+timeW-wellPadX, mainBarCenterY)
-	h.textR.Draw(dst, strconv.FormatInt(int64(h.score), 10), scoreX+scoreW-wellPadX, mainBarCenterY)
-	h.textR.SetColor(hudGoldTop)
+	h.textR.Draw(dst, strconv.FormatInt(shownScore, 10), scoreX+scoreW-wellPadX, mainBarCenterY)
+
+	if h.comboTween.Active() {
+		p := h.comboTween.Progress()
+		h.textR.SetSize(16 + 4*math.Sin(p*math.Pi))
+		h.textR.SetColor(hudGoldLit)
+	} else {
+		h.textR.SetColor(hudGoldTop)
+	}
 	h.textR.Draw(dst, "x"+strconv.FormatInt(int64(h.combo), 10), comboX+comboW-wellPadX, mainBarCenterY)
+	h.textR.SetSize(16)
 }
 
 func starBarPositions(pieceCount int) [3]float32 {
@@ -187,9 +252,13 @@ func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 	const fillY float32 = progressTrackY - progressTrayY + progressFillInset
 
 	_, threeStar := starThresholds(h.pieceCount)
+	barScore := float32(h.score)
+	if h.scoreTween.Active() {
+		barScore = float32(h.displayScore)
+	}
 	ratio := float32(0)
 	if threeStar > 0 {
-		ratio = min(1.0, max(0, float32(h.score)/float32(threeStar)))
+		ratio = min(1.0, max(0, barScore/float32(threeStar)))
 	}
 	fillW := float32(progressFillMaxW) * ratio
 	if fillW > 0 {
@@ -206,7 +275,26 @@ func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 		if h.stars >= i+1 {
 			fillClr = hudGoldLit
 		}
-		common.DrawStar(dst, sx, sy, 10, 4.5, fillClr, 1.5, hudGoldFill)
+		outerR := float32(10)
+		innerR := float32(4.5)
+		if h.starTweens[i].Active() {
+			p := h.starTweens[i].Progress()
+			scale := float32(1.0 + 0.45*math.Sin(p*math.Pi))
+			outerR *= scale
+			innerR *= scale
+			haloR := float32(10 + 14*common.EaseOutCubic(p))
+			haloA := uint8(200 * (1 - p))
+			if haloA > 0 {
+				haloClr := color.RGBA{
+					R: haloA,
+					G: uint8(212 * float64(haloA) / 255),
+					B: uint8(71 * float64(haloA) / 255),
+					A: haloA,
+				}
+				vector.StrokeCircle(dst, sx, sy, haloR, 2, haloClr, true)
+			}
+		}
+		common.DrawStar(dst, sx, sy, outerR, innerR, fillClr, 1.5, hudGoldFill)
 	}
 }
 

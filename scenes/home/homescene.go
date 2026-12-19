@@ -162,6 +162,10 @@ func (h *HomeScene) Update(context *common.SceneContext) error {
 	return nil
 }
 
+func (h *HomeScene) MarkDirty() {
+	h.frame.MarkDirty()
+}
+
 func (h *HomeScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if h.frame.IsDirty() {
 		h.frame.Draw(screen, h.renderFrame)

@@ -379,6 +379,10 @@ func (s *StartGameScene) updatePowerMode(now time.Time, mx, my int, hasInput boo
 	}
 }
 
+func (s *StartGameScene) MarkDirty() {
+	s.frame.MarkDirty()
+}
+
 func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if s.frame.IsDirty() {
 		s.frame.Draw(screen, s.renderFrame)

@@ -2,8 +2,11 @@ package common
 
 import (
 	"fmt"
+	"image/color"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 type Scene interface {
@@ -13,6 +16,10 @@ type Scene interface {
 
 type InitableScene interface {
 	Init()
+}
+
+type DirtyScene interface {
+	MarkDirty()
 }
 
 type SceneContext struct {
@@ -26,6 +33,11 @@ type SceneManager struct {
 	sceneContext  *SceneContext
 	sceneCreators map[string]func(*SceneContext) Scene
 	scenes        map[string]Scene
+	fadeTween     Tween
+	lastTick      time.Time
+	fadeCache     *ebiten.Image
+	fadeCaptured  bool
+	fadeFinalDraw bool
 }
 
 func NewSceneManager() *SceneManager {
@@ -59,11 +71,18 @@ func (s *SceneManager) CurrentName() string { return s.currentName }
 func (s *SceneManager) SetScene(name string) {
 	SetIdleMode(false)
 	ebiten.SetTPS(60)
+	s.fadeTween.Start(1, 0, 0.26, EaseInOutQuad)
+	s.fadeCaptured = false
+	s.fadeFinalDraw = false
+	s.lastTick = time.Now()
 	if scene, ok := s.scenes[name]; ok {
 		s.current = scene
 		s.currentName = name
 		if initable, ok := scene.(InitableScene); ok {
 			initable.Init()
+		}
+		if ds, ok := scene.(DirtyScene); ok {
+			ds.MarkDirty()
 		}
 		return
 	}
@@ -80,13 +99,33 @@ func (s *SceneManager) SetScene(name string) {
 	if initable, ok := n.(InitableScene); ok {
 		initable.Init()
 	}
+	if ds, ok := n.(DirtyScene); ok {
+		ds.MarkDirty()
+	}
 }
 
 func (s *SceneManager) Update() error {
+	now := time.Now()
+	if s.lastTick.IsZero() {
+		s.lastTick = now
+	}
+	dt := now.Sub(s.lastTick).Seconds()
+	s.lastTick = now
+
+	if s.fadeTween.Active() {
+		if !s.fadeTween.Update(dt) {
+			s.fadeFinalDraw = true
+		}
+	}
+
 	if s.current != nil {
 		s.sceneContext.Cursor = ebiten.CursorShapeDefault
 		r := s.current.Update(s.sceneContext)
 		ebiten.SetCursorShape(s.sceneContext.Cursor)
+		if s.fadeTween.Active() {
+			SetIdleMode(false)
+			ebiten.SetTPS(60)
+		}
 		return r
 	}
 
@@ -94,7 +133,32 @@ func (s *SceneManager) Update() error {
 }
 
 func (s *SceneManager) Draw(screen *ebiten.Image) {
-	if s.current != nil {
-		s.current.Draw(screen, s.sceneContext)
+	if s.current == nil {
+		return
 	}
+	if s.fadeTween.Active() {
+		if !s.fadeCaptured {
+			if s.fadeCache == nil {
+				s.fadeCache = ebiten.NewImage(ScreenWidth, ScreenHeight)
+			} else {
+				s.fadeCache.Clear()
+			}
+			s.current.Draw(s.fadeCache, s.sceneContext)
+			s.fadeCaptured = true
+		}
+		screen.DrawImage(s.fadeCache, nil)
+		alpha := uint8(230 * s.fadeTween.Value())
+		if alpha > 0 {
+			vector.FillRect(screen, 0, 0, float32(ScreenWidth), float32(ScreenHeight), color.RGBA{R: 20, G: 13, B: 9, A: alpha}, false)
+		}
+		return
+	}
+	if s.fadeFinalDraw {
+		s.fadeFinalDraw = false
+		if s.fadeCache != nil {
+			screen.DrawImage(s.fadeCache, nil)
+			return
+		}
+	}
+	s.current.Draw(screen, s.sceneContext)
 }

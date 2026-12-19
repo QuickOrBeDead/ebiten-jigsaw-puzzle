@@ -23,6 +23,7 @@ type GameScene struct {
 	endTime           int64
 	isPuzzleCompleted bool
 	scoreSummary      scoreBreakdown
+	compAnim          completionAnim
 	nextPuzzle        *nextPuzzleInfo
 	puzzleImage       *ebiten.Image
 	showGhost         bool
@@ -40,10 +41,14 @@ type GameScene struct {
 	onProgress common.Signal[int]
 
 	lastInputTime  time.Time
+	lastTickTime   time.Time
 	lastMouseX     int
 	lastMouseY     int
 	lastTimeUpdate int64
 	elapsedTimeStr string
+
+	ghostTween common.Tween
+	ghostAlpha float64
 
 	ghostViewed bool
 	hintsUsed   int32
@@ -174,10 +179,13 @@ func (g *GameScene) Init() {
 	g.isPuzzleCompleted = false
 	g.nextPuzzle = nil
 	g.showGhost = false
+	g.ghostAlpha = 0
+	g.ghostTween.Stop()
 	g.showImage = false
 	g.startTime = time.Now().Unix()
 	g.endTime = 0
 	g.lastInputTime = time.Now()
+	g.lastTickTime = g.lastInputTime
 	g.moves = 0
 	g.setScore(0)
 	g.ghostViewed = false
@@ -195,15 +203,43 @@ func (g *GameScene) Init() {
 
 func (g *GameScene) Update(context *common.SceneContext) error {
 	now := time.Now()
+	if g.lastTickTime.IsZero() {
+		g.lastTickTime = now
+	}
+	dt := now.Sub(g.lastTickTime).Seconds()
+	g.lastTickTime = now
 	mx, my := ebiten.CursorPosition()
 
 	if g.isPuzzleCompleted {
 		hasInput := g.updateCompletionButtons(context)
+		if g.updateCompletionTweens(dt) {
+			hasInput = true
+			g.frame.MarkDirty()
+		}
+		if g.hud.UpdateTweens(dt) {
+			hasInput = true
+		}
+		if g.puzzle != nil && g.puzzle.UpdateTweens(dt) {
+			hasInput = true
+			g.frame.MarkDirty()
+		}
 		g.updatePowerMode(now, mx, my, hasInput)
 		return nil
 	}
 
 	hasInput := g.updateBoard(mx, my)
+	if g.puzzle != nil && g.puzzle.UpdateTweens(dt) {
+		hasInput = true
+		g.frame.MarkDirty()
+	}
+	if g.ghostTween.Update(dt) {
+		g.ghostAlpha = g.ghostTween.Value()
+		hasInput = true
+		g.frame.MarkDirty()
+	}
+	if g.hud.UpdateTweens(dt) {
+		hasInput = true
+	}
 	if g.updateHint(now) {
 		hasInput = true
 	}
@@ -266,6 +302,10 @@ func (g *GameScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
 	}
 }
 
+func (g *GameScene) MarkDirty() {
+	g.frame.MarkDirty()
+}
+
 func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if g.frame.IsDirty() {
 		g.frame.Draw(screen, g.renderFrame)
@@ -288,6 +328,7 @@ func (g *GameScene) updateProgress(now time.Time) {
 		g.setElapsedTime(g.endTime - g.startTime)
 		g.onProgress.Emit(100)
 		g.calculateFinalScore()
+		g.startCompletionTweens()
 		g.loadNextPuzzle()
 		g.frame.MarkDirty()
 		if common.AudioManager != nil {

@@ -81,9 +81,14 @@ func (g *GameScene) handleButtonClicks(context *common.SceneContext) {
 			g.showImage = !g.showImage
 		case "Ghost":
 			g.showGhost = !g.showGhost
-			if !g.ghostViewed && g.showGhost {
-				g.ghostViewed = true
+			targetAlpha := 0.0
+			if g.showGhost {
+				targetAlpha = 0.35
+				if !g.ghostViewed {
+					g.ghostViewed = true
+				}
 			}
+			g.ghostTween.Start(g.ghostAlpha, targetAlpha, 0.18, common.EaseInOutQuad)
 		case "Hint":
 			g.triggerHint()
 		}

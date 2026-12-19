@@ -1,6 +1,7 @@
 package piece
 
 import (
+	"image/color"
 	"math"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -24,6 +25,11 @@ type PieceGroup struct {
 	boundsX, boundsY           int
 	boundsW, boundsH           int
 	pieceBoundsW, pieceBoundsH int
+
+	scaleTween   common.Tween
+	offsetXTween common.Tween
+	offsetYTween common.Tween
+	flashTween   common.Tween
 }
 
 var inverseEdge = [4]edge.Edge{edge.Bottom, edge.Left, edge.Top, edge.Right}
@@ -148,9 +154,84 @@ func (g *PieceGroup) ChangePosition(mx, my int) {
 	g.y += dy
 }
 
+func (g *PieceGroup) StartPickupTween() {
+	g.scaleTween.Start(1.0, 1.035, 0.09, common.EaseOutCubic)
+}
+
+func (g *PieceGroup) StartDropTween() {
+	if g.flashTween.Active() {
+		return
+	}
+	from := 1.0
+	if g.scaleTween.Active() || g.scaleTween.Value() > 1.0 {
+		from = g.scaleTween.Value()
+	}
+	if from == 1.0 {
+		return
+	}
+	g.scaleTween.Start(from, 1.0, 0.11, common.EaseOutCubic)
+}
+
+func (g *PieceGroup) StartSnapTween(dx, dy int) {
+	g.offsetXTween.Start(float64(-dx), 0, 0.14, common.EaseOutCubic)
+	g.offsetYTween.Start(float64(-dy), 0, 0.14, common.EaseOutCubic)
+	g.scaleTween.Start(1.045, 1.0, 0.18, common.EaseOutBack)
+	g.flashTween.Start(1.0, 0.0, 0.32, common.EaseOutCubic)
+}
+
+func (g *PieceGroup) HasActiveTweens() bool {
+	return g.scaleTween.Active() || g.offsetXTween.Active() || g.offsetYTween.Active() || g.flashTween.Active()
+}
+
+func (g *PieceGroup) UpdateTweens(dt float64) bool {
+	s := g.scaleTween.Update(dt)
+	ox := g.offsetXTween.Update(dt)
+	oy := g.offsetYTween.Update(dt)
+	fl := g.flashTween.Update(dt)
+	return s || ox || oy || fl
+}
+
+func (g *PieceGroup) visualTransform() (ox, oy, scale float64) {
+	scale = 1.0
+	if g.offsetXTween.Active() {
+		ox = g.offsetXTween.Value()
+	}
+	if g.offsetYTween.Active() {
+		oy = g.offsetYTween.Value()
+	}
+	if g.scaleTween.Active() || g.scaleTween.Value() > 1.0 {
+		scale = g.scaleTween.Value()
+	}
+	return ox, oy, scale
+}
+
 func (g *PieceGroup) Draw(screen *ebiten.Image) {
-	for _, p := range g.Pieces {
-		p.Draw(screen)
+	ox, oy, scale := g.visualTransform()
+	if ox == 0 && oy == 0 && scale == 1 {
+		for _, p := range g.Pieces {
+			p.Draw(screen)
+		}
+	} else {
+		cx := float64(g.x+g.boundsX) + float64(g.boundsW)/2
+		cy := float64(g.y+g.boundsY) + float64(g.boundsH)/2
+		for _, p := range g.Pieces {
+			p.DrawWithTransform(screen, ox, oy, scale, cx, cy)
+		}
+	}
+
+	if g.flashTween.Active() {
+		alpha := uint8(190 * g.flashTween.Value())
+		if alpha > 0 {
+			glow := color.RGBA{
+				R: uint8(255 * float64(alpha) / 255),
+				G: uint8(212 * float64(alpha) / 255),
+				B: uint8(71 * float64(alpha) / 255),
+				A: alpha,
+			}
+			fx := float32(float64(g.x+g.boundsX)+ox) - 2
+			fy := float32(float64(g.y+g.boundsY)+oy) - 2
+			common.DrawRoundedPanel(screen, fx, fy, float32(g.boundsW)+4, float32(g.boundsH)+4, 8, color.RGBA{}, 2.5, glow, true)
+		}
 	}
 }
 
@@ -160,8 +241,22 @@ func (g *PieceGroup) DrawShadow(screen *ebiten.Image) {
 		g.shadowImageCacheValid = true
 	}
 
+	ox, oy, scale := g.visualTransform()
+	cx := float64(g.x+g.boundsX) + float64(g.boundsW)/2
+	cy := float64(g.y+g.boundsY) + float64(g.boundsH)/2
+	lift := 0.0
+	if scale > 1.005 {
+		lift = (scale - 1.0) * 80.0
+	}
+
 	opt := &ebiten.DrawImageOptions{}
-	opt.GeoM.Translate(float64(g.x+g.boundsX), float64(g.y+g.boundsY))
+	if scale != 1.0 || ox != 0 || oy != 0 {
+		opt.GeoM.Translate(float64(g.x+g.boundsX)+ox-cx, float64(g.y+g.boundsY)+oy+lift-cy)
+		opt.GeoM.Scale(scale, scale)
+		opt.GeoM.Translate(cx, cy)
+	} else {
+		opt.GeoM.Translate(float64(g.x+g.boundsX), float64(g.y+g.boundsY))
+	}
 	screen.DrawImage(g.shadowImage, opt)
 }
 

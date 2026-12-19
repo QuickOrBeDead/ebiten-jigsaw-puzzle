@@ -48,6 +48,7 @@ func (puz *Puzzle) SetPieceBeingDragged(mx, my int) bool {
 		g := puz.groupSlice[i]
 		if g.Contains(mx, my) {
 			puz.activeGroup = g.Id
+			g.StartPickupTween()
 
 			copy(puz.groupSlice[i:], puz.groupSlice[i+1:])
 
@@ -92,12 +93,32 @@ func (puz *Puzzle) FirstPieceCenter() (int, int, bool) {
 
 func (puz *Puzzle) DropPuzzlePieces() bool {
 	if puz.activeGroup > 0 {
+		if ag, ok := puz.groupsMap[puz.activeGroup]; ok {
+			ag.StartDropTween()
+		}
 		puz.activeGroup = 0
 		puz.cacheValid = false
 		return true
 	}
 
 	return false
+}
+
+// UpdateTweens advances any active piece-group animations and returns true if any are running.
+func (puz *Puzzle) UpdateTweens(dt float64) bool {
+	anyActive := false
+	for _, g := range puz.groupSlice {
+		if !g.HasActiveTweens() {
+			continue
+		}
+		still := g.UpdateTweens(dt)
+		if still {
+			anyActive = true
+		} else if g.Id != puz.activeGroup {
+			puz.cacheValid = false
+		}
+	}
+	return anyActive
 }
 
 func (puz *Puzzle) GroupCount() int {
@@ -176,23 +197,26 @@ func (puz *Puzzle) Draw(screen *ebiten.Image) {
 	if !puz.cacheValid {
 		puz.cachedImage.Clear()
 		for _, g := range puz.groupSlice {
-			if puz.activeGroup == 0 || g.Id != puz.activeGroup {
+			if (puz.activeGroup == 0 || g.Id != puz.activeGroup) && !g.HasActiveTweens() {
 				g.Draw(puz.cachedImage)
 			}
 		}
 		puz.cacheValid = true
 	}
 
-	if puz.activeGroup > 0 {
-		screen.DrawImage(puz.cachedImage, nil)
+	screen.DrawImage(puz.cachedImage, nil)
 
+	for _, g := range puz.groupSlice {
+		if g.HasActiveTweens() && g.Id != puz.activeGroup {
+			g.Draw(screen)
+		}
+	}
+
+	if puz.activeGroup > 0 {
 		ag := puz.groupsMap[puz.activeGroup]
 		ag.DrawShadow(screen)
 		ag.Draw(screen)
-		return
 	}
-
-	screen.DrawImage(puz.cachedImage, nil)
 }
 
 func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, translateY int) {
@@ -215,6 +239,7 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 	puz.deleteGroup(sourceId)
 	puz.updatePercentage()
 
+	t.StartSnapTween(translateX, translateY)
 	puz.cacheValid = false
 }
 

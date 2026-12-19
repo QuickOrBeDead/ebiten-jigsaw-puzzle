@@ -130,6 +130,10 @@ func (s *HowToPlayScene) Update(context *common.SceneContext) error {
 	return nil
 }
 
+func (s *HowToPlayScene) MarkDirty() {
+	s.frame.MarkDirty()
+}
+
 func (s *HowToPlayScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if s.frame.IsDirty() {
 		s.frame.Draw(screen, s.renderFrame)

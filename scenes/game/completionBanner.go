@@ -36,6 +36,32 @@ type scoreBreakdown struct {
 	stars           int
 }
 
+type completionAnim struct {
+	backdropTween common.Tween
+	cardSlide     common.Tween
+	starTweens    [3]common.Tween
+	scoreTween    common.Tween
+}
+
+func (g *GameScene) startCompletionTweens() {
+	g.compAnim.backdropTween.Start(0, float64(compDimColor.A), 0.22, common.EaseOutCubic)
+	g.compAnim.cardSlide.Start(28, 0, 0.30, common.EaseOutBack)
+	for i := range g.compAnim.starTweens {
+		g.compAnim.starTweens[i].StartDelayed(0, 1, 0.28, 0.14+float64(i)*0.14, common.EaseOutBack)
+	}
+	g.compAnim.scoreTween.StartDelayed(0, float64(g.scoreSummary.finalScore), 0.52, 0.12, common.EaseOutCubic)
+}
+
+func (g *GameScene) updateCompletionTweens(dt float64) bool {
+	a := g.compAnim.backdropTween.Update(dt)
+	b := g.compAnim.cardSlide.Update(dt)
+	c := g.compAnim.scoreTween.Update(dt)
+	s0 := g.compAnim.starTweens[0].Update(dt)
+	s1 := g.compAnim.starTweens[1].Update(dt)
+	s2 := g.compAnim.starTweens[2].Update(dt)
+	return a || b || c || s0 || s1 || s2
+}
+
 const (
 	compCardW   float32 = 680
 	compCardH   float32 = 448
@@ -157,15 +183,24 @@ func (g *GameScene) updateCompletionButtons(context *common.SceneContext) bool {
 
 func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	// Dim backdrop
-	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), float32(common.ScreenHeight), compDimColor, false)
+	dim := compDimColor
+	if g.compAnim.backdropTween.Active() {
+		dim.A = uint8(g.compAnim.backdropTween.Value())
+	}
+	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), float32(common.ScreenHeight), dim, false)
+
+	cardY := compCardY
+	if g.compAnim.cardSlide.Active() {
+		cardY += float32(g.compAnim.cardSlide.Value())
+	}
 
 	// Main gold card
-	common.DrawGradientRoundedPanel(screen, compCardX, compCardY, compCardW, compCardH, 22, hudGoldTop, hudGoldBottom, 2.5, hudGoldBorder, true)
+	common.DrawGradientRoundedPanel(screen, compCardX, cardY, compCardW, compCardH, 22, hudGoldTop, hudGoldBottom, 2.5, hudGoldBorder, true)
 
 	// Side rivets
 	for _, rx := range [2]float32{compCardX + 20, compCardX + compCardW - 20} {
 		rivet := &vector.Path{}
-		rivet.Arc(rx, compCardY+26, 5, 0, 2*math.Pi, vector.Clockwise)
+		rivet.Arc(rx, cardY+26, 5, 0, 2*math.Pi, vector.Clockwise)
 		common.FillPathWithColor(screen, rivet, 0, 0, hudGoldFill, true)
 		common.StrokePathWithColor(screen, rivet, 0, 0, 2, hudGoldBorder, true)
 	}
@@ -182,19 +217,37 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	if g.scoreSummary.stars >= 3 {
 		s3Fill = hudGoldLit
 	}
-	common.DrawStar(screen, centerX-54, compCardY+2, 22, 10, s1Fill, 2.5, hudGoldBorder)
-	common.DrawStar(screen, centerX+54, compCardY+2, 22, 10, s3Fill, 2.5, hudGoldBorder)
-	common.DrawStar(screen, centerX, compCardY-10, 30, 13.5, s2Fill, 3, hudGoldBorder)
+	s1Scale := float32(1.0)
+	if g.compAnim.starTweens[0].Active() {
+		s1Scale = float32(max(0, g.compAnim.starTweens[0].Value()))
+	}
+	s2Scale := float32(1.0)
+	if g.compAnim.starTweens[1].Active() {
+		s2Scale = float32(max(0, g.compAnim.starTweens[1].Value()))
+	}
+	s3Scale := float32(1.0)
+	if g.compAnim.starTweens[2].Active() {
+		s3Scale = float32(max(0, g.compAnim.starTweens[2].Value()))
+	}
+	if s1Scale > 0.02 {
+		common.DrawStar(screen, centerX-54, cardY+2, 22*s1Scale, 10*s1Scale, s1Fill, 2.5, hudGoldBorder)
+	}
+	if s3Scale > 0.02 {
+		common.DrawStar(screen, centerX+54, cardY+2, 22*s3Scale, 10*s3Scale, s3Fill, 2.5, hudGoldBorder)
+	}
+	if s2Scale > 0.02 {
+		common.DrawStar(screen, centerX, cardY-10, 30*s2Scale, 13.5*s2Scale, s2Fill, 3, hudGoldBorder)
+	}
 
 	// Title & subtitle
 	g.text.SetAlign(etxt.Center)
 	g.text.SetColor(hudWellFill)
 	g.text.SetSize(26)
-	g.text.Draw(screen, "Puzzle Completed!", int(centerX), int(compCardY+54))
+	g.text.Draw(screen, "Puzzle Completed!", int(centerX), int(cardY+54))
 
 	g.text.SetColor(compSubtitleColor)
 	g.text.SetSize(13)
-	g.text.Draw(screen, fmt.Sprintf("%s  •  %d Pieces", g.pictureName, g.puzzle.PieceCount), int(centerX), int(compCardY+76))
+	g.text.Draw(screen, fmt.Sprintf("%s  •  %d Pieces", g.pictureName, g.puzzle.PieceCount), int(centerX), int(cardY+76))
 
 	innerX := compCardX + compCardPad
 	innerW := compCardW - 2*compCardPad
@@ -204,8 +257,13 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	rightX := innerX + leftW + colGap
 	s := g.scoreSummary
 
+	shownFinalScore := s.finalScore
+	if g.compAnim.scoreTween.Active() {
+		shownFinalScore = int32(math.Round(g.compAnim.scoreTween.Value()))
+	}
+
 	// Left column: Final Score + Time/Moves hero well
-	heroY := compCardY + 90
+	heroY := cardY + 90
 	const heroH float32 = 72
 	common.DrawGradientRoundedPanel(screen, innerX, heroY, leftW, heroH, 16, hudWellTop, hudWellBottom, 2, hudGoldBorder, false)
 	g.text.SetAlign(etxt.Left)
@@ -214,7 +272,7 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	g.text.Draw(screen, "FINAL SCORE", int(innerX+16), int(heroY+20))
 	g.text.SetColor(hudGoldLit)
 	g.text.SetSize(32)
-	g.text.Draw(screen, formatScore(s.finalScore), int(innerX+16), int(heroY+48))
+	g.text.Draw(screen, formatScore(shownFinalScore), int(innerX+16), int(heroY+48))
 
 	g.text.SetAlign(etxt.Right)
 	g.text.SetSize(12)
@@ -275,8 +333,12 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	g.drawNextPuzzleCard(screen, rightX, heroY, rightW, rightH)
 
 	// Action buttons
+	slideOffset := cardY - compCardY
 	for _, btn := range g.completionButtons {
+		origY := btn.Y
+		btn.Y += slideOffset
 		btn.Draw(screen)
+		btn.Y = origY
 	}
 }
 

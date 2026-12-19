@@ -224,6 +224,10 @@ func (s *CreditsScene) Update(context *common.SceneContext) error {
 	return nil
 }
 
+func (s *CreditsScene) MarkDirty() {
+	s.frame.MarkDirty()
+}
+
 func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if s.frame.IsDirty() {
 		s.frame.Draw(screen, s.renderFrame)

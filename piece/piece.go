@@ -101,6 +101,18 @@ func (p *Piece) Draw(screen *ebiten.Image) {
 	screen.DrawImage(p.image, p.drawOpts)
 }
 
+func (p *Piece) DrawWithTransform(screen *ebiten.Image, offsetX, offsetY, scale, originX, originY float64) {
+	if offsetX == 0 && offsetY == 0 && scale == 1 {
+		screen.DrawImage(p.image, p.drawOpts)
+		return
+	}
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(p.Pos.X)+offsetX-originX, float64(p.Pos.Y)+offsetY-originY)
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(originX, originY)
+	screen.DrawImage(p.image, &op)
+}
+
 func createPieceImage(boxSize common.Size, mask *ebiten.Image, picture *ebiten.Image) *ebiten.Image {
 	intermediate := ebiten.NewImage(int(boxSize.W), int(boxSize.H))
 
