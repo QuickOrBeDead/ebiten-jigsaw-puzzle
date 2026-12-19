@@ -27,7 +27,7 @@ func (g *GameScene) StepAutoPlay(tick int) {
 		if g.puzzle.SetPieceBeingDragged(cx, cy) {
 			g.frame.MarkDirty()
 		}
-		g.updatePowerMode(now, cx, cy, true)
+		g.power.Update(now, cx, cy, true)
 	case phase > 0 && phase < 45:
 		angle := float64(phase) * 0.14
 		tx := cx + int(math.Cos(angle)*6)
@@ -35,12 +35,12 @@ func (g *GameScene) StepAutoPlay(tick int) {
 		if g.puzzle.MoveDraggedPiece(tx, ty) {
 			g.frame.MarkDirty()
 		}
-		g.updatePowerMode(now, tx, ty, true)
+		g.power.Update(now, tx, ty, true)
 	case phase == 45:
 		if g.handlePieceDrop(cx, cy) {
 			g.frame.MarkDirty()
 		}
-		g.updatePowerMode(now, cx, cy, true)
+		g.power.Update(now, cx, cy, true)
 	}
 }
 
@@ -61,7 +61,8 @@ func (g *GameScene) updateBoard(mx, my int) bool {
 		}
 	}
 
-	if ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) && (mx != g.lastMouseX || my != g.lastMouseY) {
+	lx, ly := g.power.LastMousePos()
+	if ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) && (mx != lx || my != ly) {
 		if g.puzzle.MoveDraggedPiece(mx, my) {
 			hasInput = true
 			g.frame.MarkDirty()

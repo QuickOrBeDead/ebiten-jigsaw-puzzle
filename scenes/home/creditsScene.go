@@ -44,7 +44,7 @@ type CreditsScene struct {
 	cardRect    image.Rectangle
 	frame       common.CachedLayer
 	stage       common.Stage
-	power       powerController
+	power       common.PowerController
 	scrollDirty bool
 }
 
@@ -103,7 +103,7 @@ func NewCreditsScene(context *common.SceneContext) *CreditsScene {
 		lineHeight:   creditsLineHeight,
 		cardRect:     image.Rect(int(cardX), int(cardY), int(cardX+cardW), int(cardY+cardH)),
 		frame:        common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
-		power:        newPowerController(),
+		power:        common.NewPowerController(),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
 			common.TableMatX, 16,
@@ -123,7 +123,7 @@ func NewCreditsScene(context *common.SceneContext) *CreditsScene {
 func (s *CreditsScene) Init() {
 	s.frame.MarkDirty()
 	s.scrollDirty = false
-	s.power.reset()
+	s.power.Reset()
 }
 
 func creditsCardRect() (x, y, w, h float32) {
@@ -220,7 +220,7 @@ func (s *CreditsScene) Update(context *common.SceneContext) error {
 		hasInput = true
 	}
 
-	s.power.update(now, mx, my, hasInput)
+	s.power.Update(now, mx, my, hasInput)
 	return nil
 }
 

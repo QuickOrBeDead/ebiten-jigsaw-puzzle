@@ -40,10 +40,8 @@ type GameScene struct {
 	onElapsed  common.Signal[string]
 	onProgress common.Signal[int]
 
-	lastInputTime  time.Time
+	power          common.PowerController
 	lastTickTime   time.Time
-	lastMouseX     int
-	lastMouseY     int
 	lastTimeUpdate int64
 	elapsedTimeStr string
 
@@ -78,9 +76,9 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 		text:              text,
 		pictureName:       gameImage.GetName(),
 		startTime:         time.Now().Unix(),
-		endTime:           0,
-		lastInputTime:     time.Now(),
-		boardBg:           boardBg,
+		endTime:     0,
+		power:       common.NewPowerController(),
+		boardBg:     boardBg,
 		frame:             common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
 		hud:               newGameHUD(text),
 		moves:             0,
@@ -185,8 +183,8 @@ func (g *GameScene) Init() {
 	g.showImage = false
 	g.startTime = time.Now().Unix()
 	g.endTime = 0
-	g.lastInputTime = time.Now()
-	g.lastTickTime = g.lastInputTime
+	g.power.Reset()
+	g.lastTickTime = time.Now()
 	g.moves = 0
 	g.setScore(0)
 	g.ghostViewed = false
@@ -225,7 +223,7 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 			hasInput = true
 			g.frame.MarkDirty()
 		}
-		g.updatePowerMode(now, mx, my, hasInput)
+		g.power.Update(now, mx, my, hasInput)
 		return nil
 	}
 
@@ -249,7 +247,7 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 	if g.updateHint(now) {
 		hasInput = true
 	}
-	g.updatePowerMode(now, mx, my, hasInput)
+	g.power.Update(now, mx, my, hasInput)
 	g.stage.Update(context)
 	g.handleButtonClicks(context)
 	g.updateProgress(now)
@@ -291,22 +289,6 @@ func (g *GameScene) updateHint(now time.Time) bool {
 	}
 	g.frame.MarkDirty()
 	return true
-}
-
-func (g *GameScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
-	if mx != g.lastMouseX || my != g.lastMouseY {
-		hasInput = true
-		g.lastMouseX, g.lastMouseY = mx, my
-	}
-
-	if hasInput {
-		g.lastInputTime = now
-		ebiten.SetTPS(60)
-		common.SetIdleMode(false)
-	} else if now.Sub(g.lastInputTime) > 2*time.Second {
-		ebiten.SetTPS(1)
-		common.SetIdleMode(true)
-	}
 }
 
 func (g *GameScene) MarkDirty() {

@@ -24,7 +24,7 @@ type SettingsScene struct {
 
 	frame       common.CachedLayer
 	stage       common.Stage
-	power       powerController
+	power       common.PowerController
 	sliderDirty bool
 }
 
@@ -59,7 +59,7 @@ func NewSettingsScene(context *common.SceneContext) *SettingsScene {
 		wellY:        wellY,
 		wellW:        wellW,
 		frame:        common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
-		power:        newPowerController(),
+		power:        common.NewPowerController(),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
 			common.TableMatX, 16,
@@ -112,7 +112,7 @@ func drawSettingsBackground(title *common.TextRenderer, cardX, cardY, cardW, car
 func (s *SettingsScene) Init() {
 	s.frame.MarkDirty()
 	s.sliderDirty = false
-	s.power.reset()
+	s.power.Reset()
 }
 
 func (s *SettingsScene) Update(context *common.SceneContext) error {
@@ -136,7 +136,7 @@ func (s *SettingsScene) Update(context *common.SceneContext) error {
 		hasInput = true
 	}
 
-	s.power.update(now, mx, my, hasInput)
+	s.power.Update(now, mx, my, hasInput)
 	return nil
 }
 

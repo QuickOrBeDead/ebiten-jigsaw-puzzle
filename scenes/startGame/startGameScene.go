@@ -78,11 +78,9 @@ type StartGameScene struct {
 	haloW         float32
 	haloH         float32
 	nextHaloImg   *ebiten.Image
-	nextHaloW     float32
-	nextHaloH     float32
-	lastInputTime time.Time
-	lastMouseX    int
-	lastMouseY    int
+	nextHaloW float32
+	nextHaloH float32
+	power     common.PowerController
 }
 
 const (
@@ -166,9 +164,9 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 		background:    bg,
 		pageBg:        ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
 		frame:         common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
-		tapeImg:       tapeImg,
-		lastInputTime: time.Now(),
-		text:          common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
+		tapeImg: tapeImg,
+		power:   common.NewPowerController(),
+		text:    common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
 			galMatX+8, 12, "< Home",
@@ -301,9 +299,7 @@ func (s *StartGameScene) currentCategoryIdx() int {
 func (s *StartGameScene) Init() {
 	ebiten.SetScreenClearedEveryFrame(false)
 	ebiten.SetVsyncEnabled(true)
-	ebiten.SetTPS(60)
-	common.SetIdleMode(false)
-	s.lastInputTime = time.Now()
+	s.power.Reset()
 
 	for _, c := range s.allCards {
 		c.hovered = false
@@ -359,24 +355,8 @@ func (s *StartGameScene) Update(context *common.SceneContext) error {
 		}
 	}
 
-	s.updatePowerMode(now, mx, my, hasInput)
+	s.power.Update(now, mx, my, hasInput)
 	return nil
-}
-
-func (s *StartGameScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
-	if mx != s.lastMouseX || my != s.lastMouseY {
-		hasInput = true
-		s.lastMouseX, s.lastMouseY = mx, my
-	}
-
-	if hasInput {
-		s.lastInputTime = now
-		ebiten.SetTPS(60)
-		common.SetIdleMode(false)
-	} else if now.Sub(s.lastInputTime) > 2*time.Second {
-		ebiten.SetTPS(1)
-		common.SetIdleMode(true)
-	}
 }
 
 func (s *StartGameScene) MarkDirty() {

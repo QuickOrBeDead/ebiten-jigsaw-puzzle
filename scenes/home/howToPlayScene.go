@@ -15,7 +15,7 @@ type HowToPlayScene struct {
 	background *ebiten.Image
 	frame      common.CachedLayer
 	stage      common.Stage
-	power      powerController
+	power      common.PowerController
 }
 
 func NewHowToPlayScene(context *common.SceneContext) *HowToPlayScene {
@@ -30,7 +30,7 @@ func NewHowToPlayScene(context *common.SceneContext) *HowToPlayScene {
 	s := &HowToPlayScene{
 		background: bg,
 		frame:      common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
-		power:      newPowerController(),
+		power:      common.NewPowerController(),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
 			common.TableMatX, 16,
@@ -118,7 +118,7 @@ func drawHowToPlayBackground(title, body *common.TextRenderer) *ebiten.Image {
 
 func (s *HowToPlayScene) Init() {
 	s.frame.MarkDirty()
-	s.power.reset()
+	s.power.Reset()
 }
 
 func (s *HowToPlayScene) Update(context *common.SceneContext) error {
@@ -126,7 +126,7 @@ func (s *HowToPlayScene) Update(context *common.SceneContext) error {
 	mx, my := ebiten.CursorPosition()
 
 	hasInput := s.stage.Update(context)
-	s.power.update(now, mx, my, hasInput)
+	s.power.Update(now, mx, my, hasInput)
 	return nil
 }
 

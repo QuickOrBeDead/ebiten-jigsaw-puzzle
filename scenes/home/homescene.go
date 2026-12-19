@@ -20,7 +20,7 @@ type HomeScene struct {
 
 	frame common.CachedLayer
 	stage common.Stage
-	power powerController
+	power common.PowerController
 }
 
 func NewHomeScene(context *common.SceneContext) *HomeScene {
@@ -46,7 +46,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 		text:          text,
 		background:    drawBackground(text),
 		frame:      common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
-		power:      newPowerController(),
+		power:      common.NewPowerController(),
 		playBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeBig,
 			startX, topY,
@@ -106,7 +106,7 @@ func NewHomeScene(context *common.SceneContext) *HomeScene {
 
 func (h *HomeScene) Init() {
 	h.frame.MarkDirty()
-	h.power.reset()
+	h.power.Reset()
 }
 
 func drawBackground(text *common.TextRenderer) *ebiten.Image {
@@ -158,7 +158,7 @@ func (h *HomeScene) Update(context *common.SceneContext) error {
 		return ebiten.Termination
 	}
 
-	h.power.update(now, mx, my, hasInput)
+	h.power.Update(now, mx, my, hasInput)
 	return nil
 }
 

@@ -47,9 +47,7 @@ type SaveSlotsScene struct {
 	confirmDeleteSlot int
 	confirmYesBtn     *common.Button
 	confirmNoBtn      *common.Button
-	lastInputTime     time.Time
-	lastMouseX        int
-	lastMouseY        int
+	power             common.PowerController
 }
 
 func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
@@ -70,7 +68,7 @@ func NewSaveSlotsScene(context *common.SceneContext) *SaveSlotsScene {
 		frame:             common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
 		dialog:            newNewGameDialog(),
 		confirmDeleteSlot: -1,
-		lastInputTime:     time.Now(),
+		power:             common.NewPowerController(),
 		confirmNoBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeNormal,
 			0, 0, "Cancel",
@@ -155,9 +153,7 @@ func (s *SaveSlotsScene) layoutButtons() {
 func (s *SaveSlotsScene) Init() {
 	ebiten.SetScreenClearedEveryFrame(false)
 	ebiten.SetVsyncEnabled(true)
-	ebiten.SetTPS(60)
-	common.SetIdleMode(false)
-	s.lastInputTime = time.Now()
+	s.power.Reset()
 
 	s.dialog.Close()
 	s.confirmDeleteSlot = -1
@@ -194,7 +190,7 @@ func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
 			s.frame.MarkDirty()
 			hasInput = true
 		}
-		s.updatePowerMode(now, mx, my, hasInput)
+		s.power.Update(now, mx, my, hasInput)
 		return nil
 	}
 	if s.dialog.open {
@@ -212,7 +208,7 @@ func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
 			s.dialog.Close()
 			s.frame.MarkDirty()
 		}
-		s.updatePowerMode(now, mx, my, hasInput)
+		s.power.Update(now, mx, my, hasInput)
 		return nil
 	}
 
@@ -235,24 +231,8 @@ func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
 		}
 	}
 
-	s.updatePowerMode(now, mx, my, hasInput)
+	s.power.Update(now, mx, my, hasInput)
 	return nil
-}
-
-func (s *SaveSlotsScene) updatePowerMode(now time.Time, mx, my int, hasInput bool) {
-	if mx != s.lastMouseX || my != s.lastMouseY {
-		hasInput = true
-		s.lastMouseX, s.lastMouseY = mx, my
-	}
-
-	if hasInput {
-		s.lastInputTime = now
-		ebiten.SetTPS(60)
-		common.SetIdleMode(false)
-	} else if now.Sub(s.lastInputTime) > 2*time.Second {
-		ebiten.SetTPS(1)
-		common.SetIdleMode(true)
-	}
 }
 
 func (s *SaveSlotsScene) MarkDirty() {
