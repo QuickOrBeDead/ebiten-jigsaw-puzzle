@@ -150,10 +150,22 @@ func (g *GameScene) loadNextPuzzle() {
 	}
 }
 
+func (g *GameScene) completionSlideOffset() float32 {
+	if g.compAnim.cardSlide.Active() {
+		return float32(g.compAnim.cardSlide.Value())
+	}
+	return 0
+}
+
 func (g *GameScene) updateCompletionButtons(context *common.SceneContext) bool {
 	hasInput := false
+	slideOffset := g.completionSlideOffset()
 	for _, btn := range g.completionButtons {
-		if btn.Update(context) {
+		origY := btn.Y
+		btn.Y += slideOffset
+		changed := btn.Update(context)
+		btn.Y = origY
+		if changed {
 			hasInput = true
 			g.frame.MarkDirty()
 		}
@@ -189,10 +201,8 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	}
 	vector.FillRect(screen, 0, 0, float32(common.ScreenWidth), float32(common.ScreenHeight), dim, false)
 
-	cardY := compCardY
-	if g.compAnim.cardSlide.Active() {
-		cardY += float32(g.compAnim.cardSlide.Value())
-	}
+	slideOffset := g.completionSlideOffset()
+	cardY := compCardY + slideOffset
 
 	// Main gold card
 	common.DrawGradientRoundedPanel(screen, compCardX, cardY, compCardW, compCardH, 22, hudGoldTop, hudGoldBottom, 2.5, hudGoldBorder, true)
@@ -333,7 +343,6 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	g.drawNextPuzzleCard(screen, rightX, heroY, rightW, rightH)
 
 	// Action buttons
-	slideOffset := cardY - compCardY
 	for _, btn := range g.completionButtons {
 		origY := btn.Y
 		btn.Y += slideOffset
