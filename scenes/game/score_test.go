@@ -70,3 +70,27 @@ func TestStarBarPositions(t *testing.T) {
 		t.Errorf("starBarPositions(120) = %v, want [0.15 0.75 1]", pos120)
 	}
 }
+
+func TestMultiMergeScoreAndCombo(t *testing.T) {
+	g := &GameScene{combo: 1, score: 0}
+
+	// Single merge: +50 score, +1 combo.
+	g.incrementScore(1)
+	g.incrementCombo(1)
+	if g.score != 50 || g.combo != 2 {
+		t.Fatalf("after 1 merge: got score=%d combo=%d, want score=50 combo=2", g.score, g.combo)
+	}
+
+	// Double merge: score gain doubled (50*2*2=200), combo gain doubled (+2).
+	g.incrementScore(2)
+	g.incrementCombo(2)
+	if g.score != 250 || g.combo != 4 {
+		t.Fatalf("after 2-merge: got score=%d combo=%d, want score=250 combo=4", g.score, g.combo)
+	}
+
+	// Combo caps at 8 even on large multi-merge.
+	g.incrementCombo(6)
+	if g.combo != 8 {
+		t.Fatalf("expected combo capped at 8, got %d", g.combo)
+	}
+}

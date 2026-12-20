@@ -70,13 +70,47 @@ func (puz *Puzzle) MoveDraggedPiece(mx, my int) bool {
 }
 
 func (puz *Puzzle) HandleDraggedPieceSnapping(mx, my int) {
-	if puz.activeGroup > 0 {
-		ag := puz.groupsMap[puz.activeGroup]
+	if puz.activeGroup <= 0 {
+		return
+	}
+	ag, ok := puz.groupsMap[puz.activeGroup]
+	if !ok {
+		return
+	}
 
+	var anchor *piece.PieceGroup
+	var snapDX, snapDY int
+	merged := false
+
+	for {
 		connectGroupId, dx, dy := ag.CheckPieceMerge(puz.pieceMap)
-		if connectGroupId > 0 {
+		if connectGroupId <= 0 {
+			break
+		}
+		if _, ok := puz.groupsMap[connectGroupId]; !ok {
+			break
+		}
+
+		if !merged {
+			// Move the dragged group onto the stationary neighbor so the neighbor stays anchored.
+			puz.mergeGroups(ag.Id, connectGroupId, -dx, -dy)
+			puz.activeGroup = connectGroupId
+			ag = puz.groupsMap[connectGroupId]
+			anchor = ag
+			snapDX, snapDY = -dx, -dy
+			merged = true
+		} else {
+			// Absorb any additional matching neighbors into the anchor group.
 			puz.mergeGroups(connectGroupId, ag.Id, dx, dy)
 		}
+	}
+
+	if merged {
+		anchor.UpdateBounds()
+		anchor.UpdateConnectedSlotsCount()
+		puz.updatePercentage()
+		anchor.StartSnapTween(snapDX, snapDY)
+		puz.cacheValid = false
 	}
 }
 
@@ -232,15 +266,9 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 
 	t.ResetNeighbors(puz.pieceMap, s.Pieces)
 	t.Pieces = append(t.Pieces, s.Pieces...)
-	t.UpdateBounds()
-	t.UpdateConnectedSlotsCount()
 	s.Pieces = nil
 
 	puz.deleteGroup(sourceId)
-	puz.updatePercentage()
-
-	t.StartSnapTween(translateX, translateY)
-	puz.cacheValid = false
 }
 
 func (puz *Puzzle) deleteGroup(sourceId piece.GroupId) {

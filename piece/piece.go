@@ -80,6 +80,9 @@ func (p *Piece) Contains(x, y int) bool {
 func (p *Piece) Move(dx, dy int) {
 	p.Pos.X += dx
 	p.Pos.Y += dy
+	if p.drawOpts == nil {
+		p.drawOpts = &ebiten.DrawImageOptions{}
+	}
 	p.drawOpts.GeoM.Reset()
 	p.drawOpts.GeoM.Translate(float64(p.Pos.X), float64(p.Pos.Y))
 }

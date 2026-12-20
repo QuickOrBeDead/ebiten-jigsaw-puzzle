@@ -80,14 +80,15 @@ func (g *GameScene) handlePieceDrop(mx, my int) bool {
 	}
 
 	g.incrementMoves()
-	if g.puzzle.GroupCount() < groupsBefore {
+	merges := groupsBefore - g.puzzle.GroupCount()
+	if merges > 0 {
 		starsBefore := g.hud.Stars()
-		g.incrementScore()
+		g.incrementScore(merges)
 		starsAfter := g.hud.Stars()
 		if starsAfter > starsBefore {
 			g.spawnFlyingStars(mx, my, starsBefore, starsAfter)
 		}
-		g.incrementCombo()
+		g.incrementCombo(merges)
 		g.onProgress.Emit(g.puzzle.GetCompletePercentage())
 		if common.AudioManager != nil {
 			common.AudioManager.PlaySnap()

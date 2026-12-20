@@ -426,12 +426,12 @@ func (g *GameScene) setElapsedTime(seconds int64) {
 	g.onElapsed.Emit(g.elapsedTimeStr)
 }
 
-func (g *GameScene) incrementScore() {
-	g.setScore(g.score + 50*g.combo)
+func (g *GameScene) incrementScore(merges int) {
+	g.setScore(g.score + 50*g.combo*int32(merges))
 }
 
-func (g *GameScene) incrementCombo() {
-	g.setCombo(min(g.combo+1, 8))
+func (g *GameScene) incrementCombo(merges int) {
+	g.setCombo(min(g.combo+int32(merges), 8))
 }
 
 func (g *GameScene) resetCombo() {
