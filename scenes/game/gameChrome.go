@@ -121,17 +121,21 @@ func (g *GameScene) drawFooter(screen *ebiten.Image) {
 	const rightPillW float32 = 250
 	rightPillX := float32(common.ScreenWidth) - rightPillW - 16
 
+	pieceCount := 0
+	if g.puzzle != nil {
+		pieceCount = g.puzzle.PieceCount
+	}
 	g.text.SetColor(common.TableInkDark)
 	g.text.SetSize(16)
 	g.text.SetAlign(etxt.Center)
 	g.text.Draw(
 		screen,
-		fmt.Sprintf("%d pieces  •  %d moves", g.puzzle.PieceCount, g.moves),
+		fmt.Sprintf("%d pieces  •  %d moves", pieceCount, g.moves),
 		int(rightPillX+rightPillW/2),
 		int(pillY+pillH/2),
 	)
 
-	if g.showImage {
+	if g.showImage && g.previewImage != nil {
 		g.previewImage.Draw(screen)
 	}
 }

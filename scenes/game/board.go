@@ -45,6 +45,9 @@ func (g *GameScene) StepAutoPlay(tick int) {
 }
 
 func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
+	if g.puzzle == nil {
+		return false
+	}
 	hasInput := false
 
 	if !uiActive && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
@@ -73,6 +76,9 @@ func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
 }
 
 func (g *GameScene) handlePieceDrop(mx, my int) bool {
+	if g.puzzle == nil {
+		return false
+	}
 	groupsBefore := g.puzzle.GroupCount()
 	g.puzzle.HandleDraggedPieceSnapping(mx, my)
 	if !g.puzzle.DropPuzzlePieces() {
@@ -104,7 +110,7 @@ func (g *GameScene) handlePieceDrop(mx, my int) bool {
 }
 
 func (g *GameScene) drawBoard(dst *ebiten.Image) {
-	if g.ghostAlpha > 0.005 {
+	if g.ghostAlpha > 0.005 && g.puzzleImage != nil {
 		opt := &ebiten.DrawImageOptions{}
 		opt.ColorScale.Scale(1, 1, 1, float32(g.ghostAlpha))
 		opt.GeoM.Translate(
@@ -114,7 +120,9 @@ func (g *GameScene) drawBoard(dst *ebiten.Image) {
 		dst.DrawImage(g.puzzleImage, opt)
 	}
 
-	g.puzzle.Draw(dst)
+	if g.puzzle != nil {
+		g.puzzle.Draw(dst)
+	}
 
 	if !g.hintUntil.IsZero() {
 		now := time.Now()

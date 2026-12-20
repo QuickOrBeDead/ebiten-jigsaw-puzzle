@@ -87,7 +87,7 @@ func NewButton(typ ButtonType, clr ButtonColor, size ButtonSize, x, y float32, l
 		isToggle:     typ == ButtonTypeToggle,
 		isActive:     false,
 		btnSize:      size,
-		btnColor:     ButtonColorPrimary,
+		btnColor:     clr,
 		btnType:      typ,
 	}
 

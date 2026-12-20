@@ -152,6 +152,12 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 func (g *GameScene) Init() {
 	margin := 10.
 	image := g.gameImage.GetImage()
+	if image == nil {
+		g.puzzle = nil
+		g.puzzleImage = nil
+		g.previewImage = nil
+		return
+	}
 	if name := g.gameImage.GetName(); name != g.pictureName {
 		g.pictureName = name
 		if g.boardBg != nil {
@@ -319,7 +325,7 @@ func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 }
 
 func (g *GameScene) updateProgress(now time.Time) {
-	if g.isPuzzleCompleted {
+	if g.isPuzzleCompleted || g.puzzle == nil {
 		return
 	}
 

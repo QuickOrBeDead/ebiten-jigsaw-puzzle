@@ -7,6 +7,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"log"
 	"math"
 	"path"
 	"strconv"
@@ -60,27 +61,27 @@ type puzzleCard struct {
 }
 
 type StartGameScene struct {
-	allCards      []*puzzleCard
-	cards         []*puzzleCard
-	keys          []string
-	categories    []string
-	catIdx        int
-	prevBtn       *common.Button
-	nextBtn       *common.Button
-	gameImage     *common.GameImage
-	text          *common.TextRenderer
-	backBtn       *common.Button
-	background    *ebiten.Image
-	pageBg        *ebiten.Image
-	frame         common.CachedLayer
-	tapeImg       *ebiten.Image
-	haloImg       *ebiten.Image
-	haloW         float32
-	haloH         float32
-	nextHaloImg   *ebiten.Image
-	nextHaloW float32
-	nextHaloH float32
-	power     common.PowerController
+	allCards    []*puzzleCard
+	cards       []*puzzleCard
+	keys        []string
+	categories  []string
+	catIdx      int
+	prevBtn     *common.Button
+	nextBtn     *common.Button
+	gameImage   *common.GameImage
+	text        *common.TextRenderer
+	backBtn     *common.Button
+	background  *ebiten.Image
+	pageBg      *ebiten.Image
+	frame       common.CachedLayer
+	tapeImg     *ebiten.Image
+	haloImg     *ebiten.Image
+	haloW       float32
+	haloH       float32
+	nextHaloImg *ebiten.Image
+	nextHaloW   float32
+	nextHaloH   float32
+	power       common.PowerController
 }
 
 const (
@@ -157,16 +158,16 @@ func NewStartGameScene(gameImage *common.GameImage, context *common.SceneContext
 	common.DrawRoundedPanel(tapeImg, 2, 2, 55, 14, 2, color.NRGBA{R: 246, G: 215, B: 148, A: 143}, 1, color.NRGBA{R: 122, G: 72, B: 16, A: 60}, false)
 
 	s := &StartGameScene{
-		allCards:      allCards,
-		keys:          keys,
-		categories:    manifest.Categories,
-		gameImage:     gameImage,
-		background:    bg,
-		pageBg:        ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
-		frame:         common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
-		tapeImg: tapeImg,
-		power:   common.NewPowerController(),
-		text:    common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
+		allCards:   allCards,
+		keys:       keys,
+		categories: manifest.Categories,
+		gameImage:  gameImage,
+		background: bg,
+		pageBg:     ebiten.NewImage(common.ScreenWidth, common.ScreenHeight),
+		frame:      common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
+		tapeImg:    tapeImg,
+		power:      common.NewPowerController(),
+		text:       common.NewTextRenderer(common.RobotoBoldFontName, common.TitleColor, 30, etxt.Center),
 		backBtn: common.NewButton(
 			common.ButtonTypeNormal, common.ButtonColorGold, common.ButtonSizeSmall,
 			galMatX+8, 12, "< Home",
@@ -219,7 +220,10 @@ func (s *StartGameScene) setCategory(idx int) {
 		if c.category == cat {
 			c.hovered = false
 			if c.img == nil {
-				if img, err := common.Resources.LoadImage(path.Join("pictures", c.key)); err == nil {
+				img, err := common.Resources.LoadImage(path.Join("pictures", c.key))
+				if err != nil {
+					log.Printf("startGame: failed to load image %q: %v", c.key, err)
+				} else {
 					c.img = img
 				}
 			}
