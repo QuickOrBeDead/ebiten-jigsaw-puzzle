@@ -54,7 +54,7 @@ func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
 		}
 	}
 
-	if inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft) {
+	if !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 		if g.handlePieceDrop(mx, my) {
 			hasInput = true
 			g.frame.MarkDirty()

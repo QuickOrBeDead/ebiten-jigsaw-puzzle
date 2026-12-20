@@ -62,9 +62,10 @@ func (puz *Puzzle) SetPieceBeingDragged(mx, my int) bool {
 
 func (puz *Puzzle) MoveDraggedPiece(mx, my int) bool {
 	if puz.activeGroup > 0 {
-		ag := puz.groupsMap[puz.activeGroup]
-		ag.ChangePosition(mx, my)
-		return true
+		if ag, ok := puz.groupsMap[puz.activeGroup]; ok {
+			ag.ChangePosition(mx, my)
+			return true
+		}
 	}
 	return false
 }
@@ -247,9 +248,10 @@ func (puz *Puzzle) Draw(screen *ebiten.Image) {
 	}
 
 	if puz.activeGroup > 0 {
-		ag := puz.groupsMap[puz.activeGroup]
-		ag.DrawShadow(screen)
-		ag.Draw(screen)
+		if ag, ok := puz.groupsMap[puz.activeGroup]; ok {
+			ag.DrawShadow(screen)
+			ag.Draw(screen)
+		}
 	}
 }
 
