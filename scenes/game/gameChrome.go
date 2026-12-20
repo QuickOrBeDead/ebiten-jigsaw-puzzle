@@ -57,11 +57,13 @@ func drawFloatingPills(target *ebiten.Image, text *common.TextRenderer, pictureN
 	common.DrawGradientRoundedPanel(target, float32(common.ScreenWidth)-250-16, botPillY, 250, pillH, 12, common.TableParchTop, common.TableParchBot, 1.5, common.TableGoldBorder, true)
 }
 
-func (g *GameScene) handleButtonClicks(context *common.SceneContext) {
+func (g *GameScene) handleButtonClicks(context *common.SceneContext) bool {
+	clicked := false
 	for _, button := range g.headerButtons {
 		if !button.Clicked() {
 			continue
 		}
+		clicked = true
 		g.frame.MarkDirty()
 		switch button.Label {
 		case "< Back":
@@ -75,6 +77,7 @@ func (g *GameScene) handleButtonClicks(context *common.SceneContext) {
 		if !button.Clicked() {
 			continue
 		}
+		clicked = true
 		g.frame.MarkDirty()
 		switch button.Label {
 		case "Image":
@@ -93,6 +96,21 @@ func (g *GameScene) handleButtonClicks(context *common.SceneContext) {
 			g.triggerHint()
 		}
 	}
+	return clicked
+}
+
+func (g *GameScene) isPointerOnButton() bool {
+	for _, button := range g.headerButtons {
+		if button.Hovered() || button.Pressed() || button.Clicked() {
+			return true
+		}
+	}
+	for _, button := range g.footerButtons {
+		if button.Hovered() || button.Pressed() || button.Clicked() {
+			return true
+		}
+	}
+	return false
 }
 
 func (g *GameScene) drawFooter(screen *ebiten.Image) {

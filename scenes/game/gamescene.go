@@ -227,7 +227,13 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 		return nil
 	}
 
-	hasInput := g.updateBoard(mx, my)
+	stageChanged := g.stage.Update(context)
+	clicked := g.handleButtonClicks(context)
+	hasInput := stageChanged || clicked
+	uiActive := clicked || g.isPointerOnButton()
+	if g.updateBoard(mx, my, uiActive) {
+		hasInput = true
+	}
 	if g.puzzle != nil && g.puzzle.UpdateTweens(dt) {
 		hasInput = true
 		g.frame.MarkDirty()
@@ -248,8 +254,6 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 		hasInput = true
 	}
 	g.power.Update(now, mx, my, hasInput)
-	g.stage.Update(context)
-	g.handleButtonClicks(context)
 	g.updateProgress(now)
 	return nil
 }

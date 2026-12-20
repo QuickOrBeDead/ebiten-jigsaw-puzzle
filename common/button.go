@@ -165,6 +165,14 @@ func (b *Button) Clicked() bool {
 	return b.clicked
 }
 
+func (b *Button) Hovered() bool {
+	return b.hovered
+}
+
+func (b *Button) Pressed() bool {
+	return b.pressed
+}
+
 func (b *Button) Update(context *SceneContext) bool {
 	prevHovered := b.hovered
 	prevPressed := b.pressed

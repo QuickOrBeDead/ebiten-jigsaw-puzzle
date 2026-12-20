@@ -124,7 +124,7 @@ func (g *PieceGroup) ChangePosition(mx, my int) {
 	dy := my - g.prevY
 
 	if dx < 0 {
-		if g.x+g.pieceBoundsW+dx < 0 {
+		if g.x+g.boundsX+dx < 0 {
 			dx = -(g.x + g.boundsX)
 		}
 	} else if dx > 0 {

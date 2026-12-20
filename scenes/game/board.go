@@ -44,10 +44,10 @@ func (g *GameScene) StepAutoPlay(tick int) {
 	}
 }
 
-func (g *GameScene) updateBoard(mx, my int) bool {
+func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
 	hasInput := false
 
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+	if !uiActive && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		if g.puzzle.SetPieceBeingDragged(mx, my) {
 			hasInput = true
 			g.frame.MarkDirty()
