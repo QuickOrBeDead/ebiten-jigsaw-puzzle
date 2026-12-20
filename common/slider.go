@@ -28,6 +28,9 @@ type Slider struct {
 }
 
 func NewSlider(x, y, width, height float32, min, max, step int) *Slider {
+	if step <= 0 {
+		step = 1
+	}
 	v := 60
 	if v < min {
 		v = min
@@ -74,7 +77,7 @@ func (s *Slider) trackWidth() float32 {
 
 func (s *Slider) thumbCenterX() float32 {
 	tw := s.trackWidth()
-	if tw <= 0 {
+	if tw <= 0 || s.Max <= s.Min {
 		return s.trackLeft()
 	}
 	ratio := float32(s.Value-s.Min) / float32(s.Max-s.Min)
@@ -83,7 +86,7 @@ func (s *Slider) thumbCenterX() float32 {
 
 func (s *Slider) setValueFromX(mx float32) {
 	tw := s.trackWidth()
-	if tw <= 0 {
+	if tw <= 0 || s.Max <= s.Min {
 		s.Value = s.Min
 		return
 	}
@@ -95,7 +98,12 @@ func (s *Slider) setValueFromX(mx float32) {
 		ratio = 1
 	}
 	rawValue := float32(s.Min) + ratio*float32(s.Max-s.Min)
-	steppedValue := int(math.Round(float64(rawValue)/float64(s.Step))) * s.Step
+	var steppedValue int
+	if s.Step > 0 {
+		steppedValue = int(math.Round(float64(rawValue)/float64(s.Step))) * s.Step
+	} else {
+		steppedValue = int(math.Round(float64(rawValue)))
+	}
 	if steppedValue < s.Min {
 		steppedValue = s.Min
 	}

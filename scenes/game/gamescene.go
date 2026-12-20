@@ -183,6 +183,8 @@ func (g *GameScene) Init() {
 	g.showImage = false
 	g.startTime = time.Now().Unix()
 	g.endTime = 0
+	g.lastTimeUpdate = g.startTime
+	g.setElapsedTime(0)
 	g.power.Reset()
 	g.lastTickTime = time.Now()
 	g.moves = 0
@@ -196,7 +198,13 @@ func (g *GameScene) Init() {
 
 	g.resetCombo()
 
+	for _, button := range g.headerButtons {
+		button.Reset()
+	}
 	for _, button := range g.footerButtons {
+		button.Reset()
+	}
+	for _, button := range g.completionButtons {
 		button.Reset()
 	}
 }

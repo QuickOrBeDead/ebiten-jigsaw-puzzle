@@ -1,7 +1,6 @@
 package puzzle
 
 import (
-	"fmt"
 	"image"
 	"math"
 	"math/rand/v2"
@@ -255,6 +254,10 @@ func randomTabPosition() float32 {
 }
 
 func findClosestDivisors(c int) (int, int) {
+	if c <= 0 {
+		return 1, 1
+	}
+
 	d1, d2, minDiff := 0, 0, math.MaxInt
 
 	for i := int(math.Sqrt(float64(c))); i > 0; i-- {
@@ -268,12 +271,8 @@ func findClosestDivisors(c int) (int, int) {
 		}
 	}
 
-	if minDiff == math.MaxInt {
-		panic(fmt.Errorf("%d has no closest divisors", c))
-	}
-
-	if float64(d1)/float64(d2) > 3 {
-		panic(fmt.Errorf("closest divisors' ratio of %d cannot be bigger than 3", c))
+	if d2 == 0 {
+		return c, 1
 	}
 
 	return d1, d2

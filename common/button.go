@@ -215,6 +215,10 @@ func (b *Button) Update(context *SceneContext) bool {
 
 func (b *Button) Reset() {
 	b.isActive = false
+	b.hovered = false
+	b.pressed = false
+	b.clicked = false
+	b.dirty = true
 }
 
 func (b *Button) isHovered() bool {

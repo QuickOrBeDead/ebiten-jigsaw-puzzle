@@ -71,3 +71,24 @@ func TestHandleDraggedPieceSnappingAnchorsStationaryAndMergesMultiple(t *testing
 		t.Fatalf("expected merged piece p2 neighbors cleared, got %v", p2.Neighbors)
 	}
 }
+
+func TestFindClosestDivisorsNoPanic(t *testing.T) {
+	tests := []struct {
+		in     int
+		wantD1 int
+		wantD2 int
+	}{
+		{-5, 1, 1},
+		{0, 1, 1},
+		{1, 1, 1},
+		{7, 7, 1},
+		{12, 4, 3},
+		{60, 10, 6},
+	}
+	for _, tc := range tests {
+		d1, d2 := findClosestDivisors(tc.in)
+		if d1 != tc.wantD1 || d2 != tc.wantD2 {
+			t.Errorf("findClosestDivisors(%d) = (%d, %d), want (%d, %d)", tc.in, d1, d2, tc.wantD1, tc.wantD2)
+		}
+	}
+}
