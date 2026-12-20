@@ -253,9 +253,11 @@ func (s *CreditsScene) renderFrame(dst *ebiten.Image) {
 }
 
 func (s *CreditsScene) paintCardPatch(dst *ebiten.Image) {
-	var op ebiten.DrawImageOptions
-	op.GeoM.Translate(float64(s.cardRect.Min.X), float64(s.cardRect.Min.Y))
-	dst.DrawImage(s.background.SubImage(s.cardRect).(*ebiten.Image), &op)
+	if sub := common.SubImageClamped(s.background, s.cardRect); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+		dst.DrawImage(sub, &op)
+	}
 	s.drawCreditsContent(dst)
 }
 

@@ -1,12 +1,30 @@
 package common
 
 import (
+	"image"
 	"image/color"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
+
+// SubImageClamped returns the cropped sub-image for rect intersected with src's bounds,
+// or nil if src is nil or the resulting rectangle is empty.
+func SubImageClamped(src *ebiten.Image, rect image.Rectangle) *ebiten.Image {
+	if src == nil {
+		return nil
+	}
+	clamped := rect.Intersect(src.Bounds())
+	if clamped.Empty() {
+		return nil
+	}
+	sub, ok := src.SubImage(clamped).(*ebiten.Image)
+	if !ok {
+		return nil
+	}
+	return sub
+}
 
 func DrawShadowForPath(screen *ebiten.Image, x, y float64, path *vector.Path) {
 	maxOffset := 2

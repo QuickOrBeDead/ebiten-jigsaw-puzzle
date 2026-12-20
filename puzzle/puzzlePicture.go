@@ -88,7 +88,11 @@ func (p *PuzzlePicture) CreatePuzzle(pieceCount int) *Puzzle {
 				neighbors[edge.Top] = top
 				neighbors[edge.Bottom] = bottom
 
-				pic := p.Image.SubImage(image.Rect(int(d.picX), int(d.picY), int(d.picX+d.geo.BoxSize.W), int(d.picY+d.geo.BoxSize.H))).(*ebiten.Image)
+				picRect := image.Rect(int(d.picX), int(d.picY), int(d.picX+d.geo.BoxSize.W), int(d.picY+d.geo.BoxSize.H))
+				pic := common.SubImageClamped(p.Image, picRect)
+				if pic == nil {
+					continue
+				}
 				p := piece.NewPiece(pieceId, pieceGroupId, image.Pt(int(d.randomX), int(d.randomY)), d.geo, neighbors, pic)
 
 				pieces[idx] = p

@@ -438,9 +438,11 @@ func (s *StartGameScene) bakePageBg() {
 
 func (s *StartGameScene) paintCardPatch(dst *ebiten.Image, slot *common.SaveSlot, c *puzzleCard) {
 	rect := image.Rect(int(c.x)-4, int(c.y)-6, int(c.x+c.w)+4, int(c.y+c.h)+6)
-	var op ebiten.DrawImageOptions
-	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
-	dst.DrawImage(s.pageBg.SubImage(rect).(*ebiten.Image), &op)
+	if sub := common.SubImageClamped(s.pageBg, rect); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+		dst.DrawImage(sub, &op)
+	}
 
 	unlocked := slot.IsPuzzleUnlocked(c.globalIdx, s.keys)
 	var prog common.PuzzleProgress
@@ -456,9 +458,11 @@ func paintGalleryButtonPatch(dst, bg *ebiten.Image, btn *common.Button) bool {
 		return false
 	}
 	rect := btn.Bounds()
-	var op ebiten.DrawImageOptions
-	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
-	dst.DrawImage(bg.SubImage(rect).(*ebiten.Image), &op)
+	if sub := common.SubImageClamped(bg, rect); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+		dst.DrawImage(sub, &op)
+	}
 	btn.Draw(dst)
 	return true
 }
@@ -636,17 +640,17 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 		cropH := float64(thumbH) / scale
 		sx := int((srcW - cropW) / 2)
 		sy := int((srcH - cropH) / 2)
-		sub := c.img.SubImage(image.Rect(sx, sy, sx+int(cropW), sy+int(cropH))).(*ebiten.Image)
-
-		var opt ebiten.DrawImageOptions
-		opt.GeoM.Scale(float64(thumbW)/float64(sub.Bounds().Dx()), float64(thumbH)/float64(sub.Bounds().Dy()))
-		opt.GeoM.Translate(float64(thumbX), float64(thumbY))
-		if !unlocked {
-			opt.ColorScale.Scale(0.65, 0.65, 0.65, 1)
-		} else if prog.Completed {
-			opt.ColorScale.Scale(0.90, 0.90, 0.88, 1)
+		if sub := common.SubImageClamped(c.img, image.Rect(sx, sy, sx+int(cropW), sy+int(cropH))); sub != nil {
+			var opt ebiten.DrawImageOptions
+			opt.GeoM.Scale(float64(thumbW)/float64(sub.Bounds().Dx()), float64(thumbH)/float64(sub.Bounds().Dy()))
+			opt.GeoM.Translate(float64(thumbX), float64(thumbY))
+			if !unlocked {
+				opt.ColorScale.Scale(0.65, 0.65, 0.65, 1)
+			} else if prog.Completed {
+				opt.ColorScale.Scale(0.90, 0.90, 0.88, 1)
+			}
+			screen.DrawImage(sub, &opt)
 		}
-		screen.DrawImage(sub, &opt)
 	}
 
 	if !unlocked {

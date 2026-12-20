@@ -314,9 +314,11 @@ func paintSlotButtonPatch(dst, bg *ebiten.Image, btn *common.Button) bool {
 		return false
 	}
 	rect := btn.Bounds()
-	var op ebiten.DrawImageOptions
-	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
-	dst.DrawImage(bg.SubImage(rect).(*ebiten.Image), &op)
+	if sub := common.SubImageClamped(bg, rect); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+		dst.DrawImage(sub, &op)
+	}
 	btn.Draw(dst)
 	return true
 }

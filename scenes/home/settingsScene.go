@@ -169,9 +169,11 @@ func (s *SettingsScene) renderFrame(dst *ebiten.Image) {
 }
 
 func (s *SettingsScene) paintSliderPatch(dst *ebiten.Image) {
-	var op ebiten.DrawImageOptions
-	op.GeoM.Translate(float64(s.wellRect.Min.X), float64(s.wellRect.Min.Y))
-	dst.DrawImage(s.background.SubImage(s.wellRect).(*ebiten.Image), &op)
+	if sub := common.SubImageClamped(s.background, s.wellRect); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+		dst.DrawImage(sub, &op)
+	}
 	s.drawSliderSection(dst)
 }
 

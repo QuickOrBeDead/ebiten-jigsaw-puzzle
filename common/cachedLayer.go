@@ -63,7 +63,9 @@ func (l *CachedLayer) DrawPatch(dst, bg *ebiten.Image, bgRect image.Rectangle, r
 	if l.IsDirty() {
 		l.Update(render)
 	}
-	dst.DrawImage(bg.SubImage(bgRect).(*ebiten.Image), &l.drawOpt)
+	if sub := SubImageClamped(bg, bgRect); sub != nil {
+		dst.DrawImage(sub, &l.drawOpt)
+	}
 	dst.DrawImage(l.img, &l.drawOpt)
 }
 

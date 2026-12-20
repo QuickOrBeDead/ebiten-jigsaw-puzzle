@@ -51,9 +51,11 @@ func (s *Stage) PaintPatch(dst, bg *ebiten.Image) bool {
 			continue
 		}
 		rect := w.Bounds()
-		op.GeoM.Reset()
-		op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
-		dst.DrawImage(bg.SubImage(rect).(*ebiten.Image), &op)
+		if sub := SubImageClamped(bg, rect); sub != nil {
+			op.GeoM.Reset()
+			op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+			dst.DrawImage(sub, &op)
+		}
 		w.Draw(dst)
 		painted = true
 	}
