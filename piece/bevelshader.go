@@ -29,6 +29,8 @@ package main
 
 var LightDir vec2
 var SampleDist float
+var HighlightIntensity float
+var ShadowIntensity float
 
 func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
 	src := imageSrc0At(srcPos)
@@ -59,14 +61,14 @@ func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
 
 	strength := gm * gm * gm
 
-	highlight := clamp(facing, 0.0, 1.0) * strength * 0.5
-	shadow := clamp(-facing, 0.0, 1.0) * strength * 0.4
+	highlight := clamp(facing, 0.0, 1.0) * strength * HighlightIntensity * src.a
+	shadow := clamp(-facing, 0.0, 1.0) * strength * ShadowIntensity * src.a
 
 	r := src.r + highlight - shadow
 	g := src.g + highlight - shadow
 	b := src.b + highlight - shadow
 
-	return vec4(clamp(r, 0.0, 1.0), clamp(g, 0.0, 1.0), clamp(b, 0.0, 1.0), src.a)
+	return vec4(clamp(r, 0.0, src.a), clamp(g, 0.0, src.a), clamp(b, 0.0, src.a), src.a)
 }
 `
 
@@ -97,8 +99,10 @@ func applyBevelShader(img *ebiten.Image, cfg BevelConfig) {
 	op := &ebiten.DrawRectShaderOptions{}
 	op.Images[0] = img
 	op.Uniforms = map[string]any{
-		"LightDir":   []float32{cfg.LightDirX, cfg.LightDirY},
-		"SampleDist": cfg.SampleDist,
+		"LightDir":           []float32{cfg.LightDirX, cfg.LightDirY},
+		"SampleDist":         cfg.SampleDist,
+		"HighlightIntensity": cfg.HighlightIntensity,
+		"ShadowIntensity":    cfg.ShadowIntensity,
 	}
 	result.DrawRectShader(w, h, bevelShader, op)
 
