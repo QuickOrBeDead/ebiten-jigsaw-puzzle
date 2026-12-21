@@ -54,9 +54,18 @@ func (am *audioManager) loadSounds() {
 	}
 	for _, e := range entries {
 		data := loadAudioFile(e.name)
-		if len(data) > 0 {
-			am.soundData[e.sound] = data
+		if len(data) == 0 {
+			continue
 		}
+		stream, err := decodeAudio(data)
+		if err != nil {
+			continue
+		}
+		pcm, err := io.ReadAll(stream)
+		if err != nil || len(pcm) == 0 {
+			continue
+		}
+		am.soundData[e.sound] = pcm
 	}
 }
 
@@ -92,33 +101,31 @@ func (am *audioManager) SetSFXVolume(v float64) {
 func (am *audioManager) SFXVolume() float64 { return am.sfxVolume }
 
 func (am *audioManager) Play(sound Sound) {
-	data, ok := am.soundData[sound]
-	if !ok || len(data) == 0 || am.sfxVolume <= 0 {
-		return
-	}
-
-	stream, err := decodeAudio(data)
-	if err != nil {
+	pcm, ok := am.soundData[sound]
+	if !ok || len(pcm) == 0 || am.sfxVolume <= 0 {
 		return
 	}
 
 	if am.context == nil {
 		am.context = audio.NewContext(audioSampleRate)
 	}
-	player, err := am.context.NewPlayerF32(stream)
+	player, err := am.context.NewPlayerF32(bytes.NewReader(pcm))
 	if err != nil {
 		return
 	}
 	player.SetVolume(am.sfxVolume)
 	player.Play()
 
-	var active []*audio.Player
+	w := 0
 	for _, p := range am.sfxPlayers {
 		if p.IsPlaying() {
-			active = append(active, p)
+			am.sfxPlayers[w] = p
+			w++
+			continue
 		}
+		_ = p.Close()
 	}
-	am.sfxPlayers = append(active, player)
+	am.sfxPlayers = append(am.sfxPlayers[:w], player)
 }
 
 func (am *audioManager) PlayClick()    { am.Play(SoundClick) }
