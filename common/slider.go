@@ -25,6 +25,7 @@ type Slider struct {
 	hovered        bool
 	hoverProgress  float32
 	activeProgress float32
+	thumbPath      vector.Path
 }
 
 func NewSlider(x, y, width, height float32, min, max, step int) *Slider {
@@ -200,12 +201,12 @@ func (s *Slider) Draw(screen *ebiten.Image) {
 		thumbColor = mixColors(s.ThumbColor, s.ThumbHoverColor, s.hoverProgress)
 	}
 
-	path := vector.Path{}
-	path.Arc(thumbCX, cy, s.thumbRadius, 0, 2*math.Pi, vector.Clockwise)
-	path.Close()
-	FillPathWithColor(screen, &path, 0, 0, thumbColor, true)
+	s.thumbPath.Reset()
+	s.thumbPath.Arc(thumbCX, cy, s.thumbRadius, 0, 2*math.Pi, vector.Clockwise)
+	s.thumbPath.Close()
+	FillPathWithColor(screen, &s.thumbPath, 0, 0, thumbColor, true)
 
-	StrokePathWithColor(screen, &path, 0, 0, 2, PrimaryColor, true)
+	StrokePathWithColor(screen, &s.thumbPath, 0, 0, 2, PrimaryColor, true)
 }
 
 func drawTrack(screen *ebiten.Image, x, y, w, h float32, c color.RGBA) {

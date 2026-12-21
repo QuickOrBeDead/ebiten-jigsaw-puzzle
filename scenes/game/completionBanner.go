@@ -208,11 +208,12 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	common.DrawGradientRoundedPanel(screen, compCardX, cardY, compCardW, compCardH, 22, hudGoldTop, hudGoldBottom, 2.5, hudGoldBorder, true)
 
 	// Side rivets
+	var rivet vector.Path
 	for _, rx := range [2]float32{compCardX + 20, compCardX + compCardW - 20} {
-		rivet := &vector.Path{}
+		rivet.Reset()
 		rivet.Arc(rx, cardY+26, 5, 0, 2*math.Pi, vector.Clockwise)
-		common.FillPathWithColor(screen, rivet, 0, 0, hudGoldFill, true)
-		common.StrokePathWithColor(screen, rivet, 0, 0, 2, hudGoldBorder, true)
+		common.FillPathWithColor(screen, &rivet, 0, 0, hudGoldFill, true)
+		common.StrokePathWithColor(screen, &rivet, 0, 0, 2, hudGoldBorder, true)
 	}
 
 	// 3-star arch on top

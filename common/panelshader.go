@@ -56,17 +56,34 @@ func initGradientPanelShader() {
 	})
 }
 
-func colorToPremulVec4(c color.Color) []float32 {
+var (
+	panelOrigin      [2]float32
+	panelSize        [2]float32
+	panelTopColor    [4]float32
+	panelBottomColor [4]float32
+	panelBorderColor [4]float32
+	panelShaderOp    ebiten.DrawRectShaderOptions
+	panelUniforms    = map[string]any{
+		"Origin":      panelOrigin[:],
+		"Size":        panelSize[:],
+		"Radius":      float32(0),
+		"TopColor":    panelTopColor[:],
+		"BottomColor": panelBottomColor[:],
+		"BorderWidth": float32(0),
+		"BorderColor": panelBorderColor[:],
+	}
+)
+
+func fillPremulVec4(dst *[4]float32, c color.Color) {
 	if c == nil {
-		return []float32{0, 0, 0, 0}
+		dst[0], dst[1], dst[2], dst[3] = 0, 0, 0, 0
+		return
 	}
 	rgba := getRGBA(c)
-	return []float32{
-		float32(rgba.R) / 255.0,
-		float32(rgba.G) / 255.0,
-		float32(rgba.B) / 255.0,
-		float32(rgba.A) / 255.0,
-	}
+	dst[0] = float32(rgba.R) / 255.0
+	dst[1] = float32(rgba.G) / 255.0
+	dst[2] = float32(rgba.B) / 255.0
+	dst[3] = float32(rgba.A) / 255.0
 }
 
 // DrawGradientRoundedPanel draws a rounded rectangle with a vertical gradient fill, optional border, and optional subtle shadow.
@@ -90,16 +107,16 @@ func DrawGradientRoundedPanel(screen *ebiten.Image, x, y, w, h, r float32, topCo
 		borderWidth = 0
 	}
 
-	op := &ebiten.DrawRectShaderOptions{}
-	op.GeoM.Translate(float64(x-1), float64(y-1))
-	op.Uniforms = map[string]any{
-		"Origin":      []float32{x, y},
-		"Size":        []float32{w, h},
-		"Radius":      r,
-		"TopColor":    colorToPremulVec4(topColor),
-		"BottomColor": colorToPremulVec4(bottomColor),
-		"BorderWidth": borderWidth,
-		"BorderColor": colorToPremulVec4(borderColor),
-	}
-	screen.DrawRectShader(int(w+2), int(h+2), gradientPanelShader, op)
+	panelOrigin[0], panelOrigin[1] = x, y
+	panelSize[0], panelSize[1] = w, h
+	fillPremulVec4(&panelTopColor, topColor)
+	fillPremulVec4(&panelBottomColor, bottomColor)
+	fillPremulVec4(&panelBorderColor, borderColor)
+	panelUniforms["Radius"] = r
+	panelUniforms["BorderWidth"] = borderWidth
+
+	panelShaderOp.GeoM.Reset()
+	panelShaderOp.GeoM.Translate(float64(x-1), float64(y-1))
+	panelShaderOp.Uniforms = panelUniforms
+	screen.DrawRectShader(int(w+2), int(h+2), gradientPanelShader, &panelShaderOp)
 }

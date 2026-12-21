@@ -92,11 +92,11 @@ func (p *PreviewImage) Draw(screen *ebiten.Image) {
 		scaledW+12, scaledH+12, 10,
 		p.BGColor, 1.5, p.BorderColor, true)
 
-	geoM := ebiten.GeoM{}
-	geoM.Scale(p.Scale, p.Scale)
-	geoM.Translate(p.X, p.Y)
-	opt := &ebiten.DrawImageOptions{GeoM: geoM, Filter: ebiten.FilterLinear}
-	screen.DrawImage(p.Image, opt)
+	var opt ebiten.DrawImageOptions
+	opt.GeoM.Scale(p.Scale, p.Scale)
+	opt.GeoM.Translate(p.X, p.Y)
+	opt.Filter = ebiten.FilterLinear
+	screen.DrawImage(p.Image, &opt)
 
 	if p.text != nil && len(p.captionText) > 0 {
 		p.text.SetColor(p.captionColor)

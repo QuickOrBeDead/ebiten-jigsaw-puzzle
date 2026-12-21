@@ -269,7 +269,7 @@ func (g *PieceGroup) DrawShadow(screen *ebiten.Image) {
 		lift = (scale - 1.0) * 80.0
 	}
 
-	opt := &ebiten.DrawImageOptions{}
+	var opt ebiten.DrawImageOptions
 	if scale != 1.0 || ox != 0 || oy != 0 {
 		opt.GeoM.Translate(float64(g.x+g.boundsX)+ox-cx, float64(g.y+g.boundsY)+oy+lift-cy)
 		opt.GeoM.Scale(scale, scale)
@@ -277,7 +277,7 @@ func (g *PieceGroup) DrawShadow(screen *ebiten.Image) {
 	} else {
 		opt.GeoM.Translate(float64(g.x+g.boundsX), float64(g.y+g.boundsY))
 	}
-	screen.DrawImage(g.shadowImage, opt)
+	screen.DrawImage(g.shadowImage, &opt)
 }
 
 func (g *PieceGroup) CheckPieceMerge(pieceMap map[PieceId]*Piece) (GroupId, int, int) {

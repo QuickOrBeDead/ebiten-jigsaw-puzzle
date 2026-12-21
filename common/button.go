@@ -127,9 +127,9 @@ func (b *Button) Draw(screen *ebiten.Image) {
 	if img == nil {
 		return
 	}
-	op := &ebiten.DrawImageOptions{}
+	var op ebiten.DrawImageOptions
 	op.GeoM.Translate(float64(b.X), float64(b.Y))
-	screen.DrawImage(img, op)
+	screen.DrawImage(img, &op)
 
 	cx := int(b.X) + int(b.width/2) + int(b.cornerRadius)
 	cy := int(b.Y) + int(b.height/2)
