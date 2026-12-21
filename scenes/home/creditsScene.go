@@ -235,15 +235,12 @@ func (s *CreditsScene) Draw(screen *ebiten.Image, context *common.SceneContext) 
 		return
 	}
 
-	painted := s.stage.PaintPatch(s.frame.Image(), s.background)
+	s.stage.PaintPatch(s.frame.Image(), s.background)
 	if s.scrollDirty {
 		s.paintCardPatch(s.frame.Image())
 		s.scrollDirty = false
-		painted = true
 	}
-	if painted {
-		screen.DrawImage(s.frame.Image(), nil)
-	}
+	screen.DrawImage(s.frame.Image(), nil)
 }
 
 func (s *CreditsScene) renderFrame(dst *ebiten.Image) {

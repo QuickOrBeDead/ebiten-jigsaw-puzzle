@@ -330,9 +330,8 @@ func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 		return
 	}
 
-	if g.stage.PaintPatch(g.frame.Image(), g.boardBg) {
-		screen.DrawImage(g.frame.Image(), nil)
-	}
+	g.stage.PaintPatch(g.frame.Image(), g.boardBg)
+	screen.DrawImage(g.frame.Image(), nil)
 }
 
 func (g *GameScene) updateProgress(now time.Time) {

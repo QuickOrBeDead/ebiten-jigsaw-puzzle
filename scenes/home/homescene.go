@@ -172,9 +172,8 @@ func (h *HomeScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 		return
 	}
 
-	if h.stage.PaintPatch(h.frame.Image(), h.background) {
-		screen.DrawImage(h.frame.Image(), nil)
-	}
+	h.stage.PaintPatch(h.frame.Image(), h.background)
+	screen.DrawImage(h.frame.Image(), nil)
 }
 
 func (h *HomeScene) renderFrame(dst *ebiten.Image) {
