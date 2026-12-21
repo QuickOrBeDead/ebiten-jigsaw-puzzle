@@ -24,8 +24,9 @@ type SettingsScene struct {
 
 	frame       common.CachedLayer
 	stage       common.Stage
-	power       common.PowerController
-	sliderDirty bool
+	power         common.PowerController
+	sliderDirty   bool
+	settingsDirty bool
 }
 
 func NewSettingsScene(context *common.SceneContext) *SettingsScene {
@@ -112,6 +113,7 @@ func drawSettingsBackground(title *common.TextRenderer, cardX, cardY, cardW, car
 func (s *SettingsScene) Init() {
 	s.frame.MarkDirty()
 	s.sliderDirty = false
+	s.settingsDirty = false
 	s.power.Reset()
 }
 
@@ -131,9 +133,13 @@ func (s *SettingsScene) Update(context *common.SceneContext) error {
 			common.AudioManager.SetSFXVolume(vol)
 		}
 		common.GetSettings().SFXVolume = vol
-		common.SaveSettings()
+		s.settingsDirty = true
 		s.sliderDirty = true
 		hasInput = true
+	}
+	if s.settingsDirty && !s.sfxSlider.Dragging() {
+		common.SaveSettings()
+		s.settingsDirty = false
 	}
 
 	s.power.Update(now, mx, my, hasInput)

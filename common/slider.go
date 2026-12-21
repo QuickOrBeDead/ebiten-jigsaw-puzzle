@@ -60,6 +60,10 @@ func NewSlider(x, y, width, height float32, min, max, step int) *Slider {
 	}
 }
 
+func (s *Slider) Dragging() bool {
+	return s.dragging
+}
+
 func (s *Slider) centerY() float32 {
 	return s.Y + s.Height/2
 }
