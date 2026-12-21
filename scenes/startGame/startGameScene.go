@@ -374,12 +374,12 @@ func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext
 	}
 
 	dst := s.frame.Image()
-	paintGalleryButtonPatch(dst, s.pageBg, s.backBtn)
-	if s.catIdx > 0 {
-		paintGalleryButtonPatch(dst, s.pageBg, s.prevBtn)
+	painted := paintGalleryButtonPatch(dst, s.pageBg, s.backBtn)
+	if s.catIdx > 0 && paintGalleryButtonPatch(dst, s.pageBg, s.prevBtn) {
+		painted = true
 	}
-	if s.catIdx+1 < len(s.categories) {
-		paintGalleryButtonPatch(dst, s.pageBg, s.nextBtn)
+	if s.catIdx+1 < len(s.categories) && paintGalleryButtonPatch(dst, s.pageBg, s.nextBtn) {
+		painted = true
 	}
 
 	slot := common.ActiveSave()
@@ -389,9 +389,12 @@ func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext
 		}
 		s.paintCardPatch(dst, slot, c)
 		c.dirty = false
+		painted = true
 	}
 
-	screen.DrawImage(dst, nil)
+	if painted {
+		screen.DrawImage(dst, nil)
+	}
 }
 
 func (s *StartGameScene) renderFrame(dst *ebiten.Image) {

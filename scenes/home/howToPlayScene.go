@@ -140,8 +140,9 @@ func (s *HowToPlayScene) Draw(screen *ebiten.Image, context *common.SceneContext
 		return
 	}
 
-	s.stage.PaintPatch(s.frame.Image(), s.background)
-	screen.DrawImage(s.frame.Image(), nil)
+	if s.stage.PaintPatch(s.frame.Image(), s.background) {
+		screen.DrawImage(s.frame.Image(), nil)
+	}
 }
 
 func (s *HowToPlayScene) renderFrame(dst *ebiten.Image) {

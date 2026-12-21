@@ -250,23 +250,30 @@ func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext
 	}
 
 	if s.confirmDeleteSlot >= 0 || s.dialog.open {
-		screen.DrawImage(s.frame.Image(), nil)
 		return
 	}
 
 	dst := s.frame.Image()
-	paintSlotButtonPatch(dst, s.slotsBg, s.backBtn)
+	painted := paintSlotButtonPatch(dst, s.slotsBg, s.backBtn)
 	data := common.GetSaveData()
 	for i := 0; i < common.NumSaveSlots; i++ {
 		if data.Slots[i].Used {
-			paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].playBtn)
-			paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].deleteBtn)
+			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].playBtn) {
+				painted = true
+			}
+			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].deleteBtn) {
+				painted = true
+			}
 		} else {
-			paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].newBtn)
+			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].newBtn) {
+				painted = true
+			}
 		}
 	}
 
-	screen.DrawImage(dst, nil)
+	if painted {
+		screen.DrawImage(dst, nil)
+	}
 }
 
 func (s *SaveSlotsScene) renderFrame(dst *ebiten.Image) {

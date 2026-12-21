@@ -38,6 +38,10 @@ type SceneManager struct {
 	fadeCache     *ebiten.Image
 	fadeCaptured  bool
 	fadeFinalDraw bool
+	lastScreenW   int
+	lastScreenH   int
+	wasFocused    bool
+	wasMinimized  bool
 }
 
 func NewSceneManager() *SceneManager {
@@ -136,6 +140,17 @@ func (s *SceneManager) Draw(screen *ebiten.Image) {
 	if s.current == nil {
 		return
 	}
+	bounds := screen.Bounds()
+	focused := ebiten.IsFocused()
+	minimized := ebiten.IsWindowMinimized()
+	if bounds.Dx() != s.lastScreenW || bounds.Dy() != s.lastScreenH || (focused && !s.wasFocused) || (!minimized && s.wasMinimized) {
+		if ds, ok := s.current.(DirtyScene); ok {
+			ds.MarkDirty()
+		}
+	}
+	s.lastScreenW, s.lastScreenH = bounds.Dx(), bounds.Dy()
+	s.wasFocused, s.wasMinimized = focused, minimized
+
 	if s.fadeTween.Active() {
 		if !s.fadeCaptured {
 			if s.fadeCache == nil {

@@ -329,9 +329,13 @@ func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 		return
 	}
 
-	g.stage.PaintPatch(g.frame.Image(), g.boardBg)
-	screen.DrawImage(g.frame.Image(), nil)
-	g.drawHintOverlay(screen)
+	hintActive := !g.hintUntil.IsZero() && time.Now().Before(g.hintUntil)
+	if g.stage.PaintPatch(g.frame.Image(), g.boardBg) || hintActive {
+		screen.DrawImage(g.frame.Image(), nil)
+		if hintActive {
+			g.drawHintOverlay(screen)
+		}
+	}
 }
 
 func (g *GameScene) updateProgress(now time.Time) {

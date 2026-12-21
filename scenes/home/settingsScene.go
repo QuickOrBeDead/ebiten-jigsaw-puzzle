@@ -157,12 +157,15 @@ func (s *SettingsScene) Draw(screen *ebiten.Image, context *common.SceneContext)
 		return
 	}
 
-	s.stage.PaintPatch(s.frame.Image(), s.background)
+	painted := s.stage.PaintPatch(s.frame.Image(), s.background)
 	if s.sliderDirty {
 		s.paintSliderPatch(s.frame.Image())
 		s.sliderDirty = false
+		painted = true
 	}
-	screen.DrawImage(s.frame.Image(), nil)
+	if painted {
+		screen.DrawImage(s.frame.Image(), nil)
+	}
 }
 
 func (s *SettingsScene) renderFrame(dst *ebiten.Image) {
