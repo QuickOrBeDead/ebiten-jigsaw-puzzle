@@ -123,14 +123,17 @@ func (g *GameScene) drawBoard(dst *ebiten.Image) {
 	if g.puzzle != nil {
 		g.puzzle.Draw(dst)
 	}
+}
 
-	if !g.hintUntil.IsZero() {
-		now := time.Now()
-		if now.Before(g.hintUntil) {
-			pulse := 0.5 + 0.5*math.Sin(float64(now.UnixMilli())/160.0)
-			g.drawHintHighlight(dst, g.hintPair[0], pulse)
-			g.drawHintHighlight(dst, g.hintPair[1], pulse)
-		}
+func (g *GameScene) drawHintOverlay(dst *ebiten.Image) {
+	if g.hintUntil.IsZero() {
+		return
+	}
+	now := time.Now()
+	if now.Before(g.hintUntil) {
+		pulse := 0.5 + 0.5*math.Sin(float64(now.UnixMilli())/160.0)
+		g.drawHintHighlight(dst, g.hintPair[0], pulse)
+		g.drawHintHighlight(dst, g.hintPair[1], pulse)
 	}
 }
 

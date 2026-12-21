@@ -41,6 +41,7 @@ type SaveSlotsScene struct {
 	text              *common.TextRenderer
 	background        *ebiten.Image
 	slotsBg           *ebiten.Image
+	slotsBgDirty      bool
 	frame             common.CachedLayer
 	dialog            *newGameDialog
 	buttons           [common.NumSaveSlots]slotButtons
@@ -157,6 +158,7 @@ func (s *SaveSlotsScene) Init() {
 
 	s.dialog.Close()
 	s.confirmDeleteSlot = -1
+	s.slotsBgDirty = true
 	s.frame.MarkDirty()
 }
 
@@ -183,6 +185,7 @@ func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
 		if s.confirmYesBtn.Clicked() {
 			common.DeleteSave(s.confirmDeleteSlot)
 			s.confirmDeleteSlot = -1
+			s.slotsBgDirty = true
 			s.frame.MarkDirty()
 			hasInput = true
 		} else if s.confirmNoBtn.Clicked() || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
@@ -201,6 +204,7 @@ func (s *SaveSlotsScene) Update(context *common.SceneContext) error {
 		if s.dialog.confirmed {
 			common.StartNewSave(s.dialog.slotIdx, s.dialog.name, s.dialog.difficulty)
 			s.dialog.Close()
+			s.slotsBgDirty = true
 			s.frame.MarkDirty()
 			context.SceneManager.SetScene("startGame")
 			return nil
@@ -266,7 +270,10 @@ func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext
 }
 
 func (s *SaveSlotsScene) renderFrame(dst *ebiten.Image) {
-	s.bakeSlotsBg()
+	if s.slotsBg == nil || s.slotsBgDirty {
+		s.bakeSlotsBg()
+		s.slotsBgDirty = false
+	}
 	dst.DrawImage(s.slotsBg, nil)
 	s.backBtn.Draw(dst)
 

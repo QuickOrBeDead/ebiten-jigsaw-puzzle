@@ -313,10 +313,8 @@ func (g *GameScene) updateHint(now time.Time) bool {
 	if now.After(g.hintUntil) || g.hintPair[0] == nil || g.hintPair[1] == nil || g.hintPair[0].GroupId == g.hintPair[1].GroupId {
 		g.hintPair = [2]*piece.Piece{}
 		g.hintUntil = time.Time{}
-		g.frame.MarkDirty()
 		return false
 	}
-	g.frame.MarkDirty()
 	return true
 }
 
@@ -327,11 +325,13 @@ func (g *GameScene) MarkDirty() {
 func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if g.frame.IsDirty() {
 		g.frame.Draw(screen, g.renderFrame)
+		g.drawHintOverlay(screen)
 		return
 	}
 
 	g.stage.PaintPatch(g.frame.Image(), g.boardBg)
 	screen.DrawImage(g.frame.Image(), nil)
+	g.drawHintOverlay(screen)
 }
 
 func (g *GameScene) updateProgress(now time.Time) {
