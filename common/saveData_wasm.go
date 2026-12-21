@@ -13,16 +13,12 @@ func initSaveStorage() {
 }
 
 func loadSaveData() {
-	ls, ok := getLocalStorage()
+	raw, ok := localStorageGetItem(savesStorageKey)
 	if !ok {
 		return
 	}
-	raw := ls.Call("getItem", savesStorageKey)
-	if raw.IsNull() || raw.IsUndefined() {
-		return
-	}
 	var loaded SaveData
-	if err := json.Unmarshal([]byte(raw.String()), &loaded); err != nil {
+	if err := json.Unmarshal([]byte(raw), &loaded); err != nil {
 		return
 	}
 	for i := range loaded.Slots {
@@ -34,13 +30,9 @@ func loadSaveData() {
 }
 
 func SaveGameData() {
-	ls, ok := getLocalStorage()
-	if !ok {
-		return
-	}
 	data, err := json.Marshal(saveData)
 	if err != nil {
 		return
 	}
-	ls.Call("setItem", savesStorageKey, string(data))
+	localStorageSetItem(savesStorageKey, string(data))
 }

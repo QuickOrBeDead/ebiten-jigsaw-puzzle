@@ -14,14 +14,24 @@ func requestImageUpload(ch chan<- uploadedImageResult) {
 	document := js.Global().Get("document")
 	input := document.Call("createElement", "input")
 	input.Set("type", "file")
-	input.Set("accept", "image/jpeg,image/png,.jpg,.jpeg,.png")
+	input.Set("accept", "image/jpeg,.jpg,.jpeg")
 
 	var changeListener js.Func
+	var cancelListener js.Func
+	cleanup := func() {
+		input.Set("onchange", js.Null())
+		input.Set("oncancel", js.Null())
+		changeListener.Release()
+		cancelListener.Release()
+	}
+
+	cancelListener = js.FuncOf(func(this js.Value, args []js.Value) any {
+		cleanup()
+		return nil
+	})
+
 	changeListener = js.FuncOf(func(this js.Value, args []js.Value) any {
-		defer func() {
-			input.Set("onchange", js.Null())
-			changeListener.Release()
-		}()
+		defer cleanup()
 
 		files := input.Get("files")
 		if files.Length() == 0 {
@@ -62,5 +72,6 @@ func requestImageUpload(ch chan<- uploadedImageResult) {
 	})
 
 	input.Set("onchange", changeListener)
+	input.Set("oncancel", cancelListener)
 	input.Call("click")
 }
