@@ -168,6 +168,7 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 
 	createImg := func(hovered, pressed bool, baseColor color.RGBA, isActive bool) *ebiten.Image {
 		img := ebiten.NewImage(imgW, imgH)
+		defer img.Deallocate()
 		maxOff := btnShadowOffset(pressed)
 		baseAlpha := 34.0
 		if pressed {
@@ -180,6 +181,7 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 			FillPathWithColor(img, path, 0, off, c, true)
 		}
 		stateImg := ebiten.NewImage(imgW, imgH)
+		defer stateImg.Deallocate()
 		stateImg.DrawImage(img, nil)
 		col := getColor(baseColor, clr.hoverColor, hovered)
 

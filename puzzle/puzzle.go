@@ -269,8 +269,27 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 	t.ResetNeighbors(puz.pieceMap, s.Pieces)
 	t.Pieces = append(t.Pieces, s.Pieces...)
 	s.Pieces = nil
+	s.DisposeShadow()
 
 	puz.deleteGroup(sourceId)
+}
+
+// Dispose releases all GPU images owned by the puzzle and its piece groups.
+func (puz *Puzzle) Dispose() {
+	if puz.cachedImage != nil {
+		puz.cachedImage.Deallocate()
+		puz.cachedImage = nil
+	}
+	puz.cacheValid = false
+	for _, g := range puz.groupSlice {
+		if g != nil {
+			g.Dispose()
+		}
+	}
+	puz.groupSlice = nil
+	puz.groupsMap = nil
+	puz.pieceMap = nil
+	puz.activeGroup = 0
 }
 
 func (puz *Puzzle) deleteGroup(sourceId piece.GroupId) {

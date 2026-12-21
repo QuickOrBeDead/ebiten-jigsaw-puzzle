@@ -107,6 +107,26 @@ func (g *PieceGroup) cacheShadow() {
 	common.DrawShadowForPath(g.shadowImage, float64(-g.boundsX+shadowPadding), float64(-g.boundsY+shadowPadding), g.path)
 }
 
+// DisposeShadow releases the cached shadow image for this group.
+func (g *PieceGroup) DisposeShadow() {
+	if g.shadowImage != nil {
+		g.shadowImage.Deallocate()
+		g.shadowImage = nil
+	}
+	g.shadowImageCacheValid = false
+}
+
+// Dispose releases the group's shadow image and all piece images.
+func (g *PieceGroup) Dispose() {
+	g.DisposeShadow()
+	for _, p := range g.Pieces {
+		if p != nil {
+			p.Dispose()
+		}
+	}
+	g.Pieces = nil
+}
+
 func (g *PieceGroup) Contains(mx, my int) bool {
 	for _, p := range g.Pieces {
 		if p.Contains(mx, my) {

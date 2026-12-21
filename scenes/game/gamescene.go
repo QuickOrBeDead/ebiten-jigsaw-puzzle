@@ -149,13 +149,24 @@ func NewGameScene(gameImage *common.GameImage) *GameScene {
 	return s
 }
 
+func (g *GameScene) disposePuzzleResources() {
+	if g.puzzle != nil {
+		g.puzzle.Dispose()
+		g.puzzle = nil
+	}
+	if g.puzzleImage != nil {
+		g.puzzleImage.Deallocate()
+		g.puzzleImage = nil
+	}
+	g.previewImage = nil
+}
+
 func (g *GameScene) Init() {
+	g.disposePuzzleResources()
+
 	margin := 10.
 	image := g.gameImage.GetImage()
 	if image == nil {
-		g.puzzle = nil
-		g.puzzleImage = nil
-		g.previewImage = nil
 		return
 	}
 	if name := g.gameImage.GetName(); name != g.pictureName {

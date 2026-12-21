@@ -104,6 +104,14 @@ func (p *Piece) Draw(screen *ebiten.Image) {
 	screen.DrawImage(p.image, p.drawOpts)
 }
 
+// Dispose releases the piece's GPU image resources.
+func (p *Piece) Dispose() {
+	if p.image != nil {
+		p.image.Deallocate()
+		p.image = nil
+	}
+}
+
 func (p *Piece) DrawWithTransform(screen *ebiten.Image, offsetX, offsetY, scale, originX, originY float64) {
 	if offsetX == 0 && offsetY == 0 && scale == 1 {
 		screen.DrawImage(p.image, p.drawOpts)
