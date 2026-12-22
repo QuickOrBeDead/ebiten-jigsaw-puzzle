@@ -87,12 +87,12 @@ func initBevelShader() {
 	})
 }
 
-func applyBevelShader(img *ebiten.Image, cfg BevelConfig) {
+func applyBevelShader(img *ebiten.Image, cfg BevelConfig) *ebiten.Image {
 	initBevelShader()
 
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	if w == 0 || h == 0 {
-		return
+		return img
 	}
 
 	result := ebiten.NewImage(w, h)
@@ -105,8 +105,5 @@ func applyBevelShader(img *ebiten.Image, cfg BevelConfig) {
 		"ShadowIntensity":    cfg.ShadowIntensity,
 	}
 	result.DrawRectShader(w, h, bevelShader, op)
-
-	img.Clear()
-	img.DrawImage(result, nil)
-	result.Deallocate()
+	return result
 }

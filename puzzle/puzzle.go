@@ -18,6 +18,7 @@ type Puzzle struct {
 	groupSlice         []*piece.PieceGroup
 	activeGroup        piece.GroupId
 	cachedImage        *ebiten.Image
+	atlasImage         *ebiten.Image
 	cacheValid         bool
 	cacheDirtyRect     image.Rectangle
 	totalSlotsCount    int
@@ -437,6 +438,11 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 	puz.deleteGroup(sourceId)
 }
 
+// SetAtlasImage attaches the shared piece texture atlas so Dispose releases it.
+func (puz *Puzzle) SetAtlasImage(atlas *ebiten.Image) {
+	puz.atlasImage = atlas
+}
+
 // Dispose releases all GPU images owned by the puzzle and its piece groups.
 func (puz *Puzzle) Dispose() {
 	if puz.cachedImage != nil {
@@ -448,6 +454,10 @@ func (puz *Puzzle) Dispose() {
 		if g != nil {
 			g.Dispose()
 		}
+	}
+	if puz.atlasImage != nil {
+		puz.atlasImage.Deallocate()
+		puz.atlasImage = nil
 	}
 	puz.groupSlice = nil
 	puz.groupsMap = nil

@@ -4,8 +4,6 @@ import (
 	"image"
 	"math"
 	"math/rand/v2"
-	"runtime"
-	"sync"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/edge"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/piece"
@@ -41,74 +39,59 @@ func (p *PuzzlePicture) CreatePuzzle(pieceCount int) *Puzzle {
 	pieceDataArr := calculatePieceData(p, cols, rows, pieceCount)
 
 	// Create pieces in parallel using a worker pool (limits goroutines for scalability)
-	pieces := make([]*piece.Piece, pieceCount)
-	groups := make([]*piece.PieceGroup, pieceCount)
+	specs := make([]piece.AtlasPieceSpec, pieceCount)
+	for idx := 0; idx < pieceCount; idx++ {
+		pieceId := piece.PieceId(idx + 1)
+		pieceGroupId := piece.GroupId(pieceId)
+		d := pieceDataArr[idx]
 
-	numWorkers := runtime.NumCPU()
-	if numWorkers > pieceCount {
-		numWorkers = pieceCount
-	}
-	jobs := make(chan int, pieceCount)
+		neighbors := [4]piece.PieceId{}
+		left := piece.PieceId(-1)
+		if pieceId%piece.PieceId(cols) != 1 {
+			left = pieceId - 1
+		}
 
-	var wg sync.WaitGroup
-	wg.Add(numWorkers)
+		right := piece.PieceId(-1)
+		if pieceId%piece.PieceId(cols) != 0 {
+			right = pieceId + 1
+		}
 
-	// Start worker goroutines
-	for w := 0; w < numWorkers; w++ {
-		go func() {
-			defer wg.Done()
-			for idx := range jobs {
-				pieceId := piece.PieceId(idx + 1)
-				pieceGroupId := piece.GroupId(pieceId)
-				d := pieceDataArr[idx]
+		top := piece.PieceId(-1)
+		if pieceId-piece.PieceId(cols) > 0 {
+			top = pieceId - piece.PieceId(cols)
+		}
 
-				neighbors := [4]piece.PieceId{}
-				left := piece.PieceId(-1)
-				if pieceId%piece.PieceId(cols) != 1 {
-					left = pieceId - 1
-				}
+		bottom := piece.PieceId(-1)
+		if pieceId+piece.PieceId(cols) <= piece.PieceId(pieceCount) {
+			bottom = pieceId + piece.PieceId(cols)
+		}
 
-				right := piece.PieceId(-1)
-				if pieceId%piece.PieceId(cols) != 0 {
-					right = pieceId + 1
-				}
+		neighbors[edge.Left] = left
+		neighbors[edge.Right] = right
+		neighbors[edge.Top] = top
+		neighbors[edge.Bottom] = bottom
 
-				top := piece.PieceId(-1)
-				if pieceId-piece.PieceId(cols) > 0 {
-					top = pieceId - piece.PieceId(cols)
-				}
-
-				bottom := piece.PieceId(-1)
-				if pieceId+piece.PieceId(cols) <= piece.PieceId(pieceCount) {
-					bottom = pieceId + piece.PieceId(cols)
-				}
-
-				neighbors[edge.Left] = left
-				neighbors[edge.Right] = right
-				neighbors[edge.Top] = top
-				neighbors[edge.Bottom] = bottom
-
-				picRect := image.Rect(int(d.picX), int(d.picY), int(d.picX+d.geo.BoxSize.W), int(d.picY+d.geo.BoxSize.H))
-				pic := common.SubImageClamped(p.Image, picRect)
-				if pic == nil {
-					continue
-				}
-				p := piece.NewPiece(pieceId, pieceGroupId, image.Pt(int(d.randomX), int(d.randomY)), d.geo, neighbors, pic)
-
-				pieces[idx] = p
-				groups[idx] = piece.NewPieceGroup(pieceGroupId, p)
-			}
-		}()
+		picRect := image.Rect(int(d.picX), int(d.picY), int(d.picX+d.geo.BoxSize.W), int(d.picY+d.geo.BoxSize.H))
+		pic := common.SubImageClamped(p.Image, picRect)
+		specs[idx] = piece.AtlasPieceSpec{
+			Id:        pieceId,
+			GroupId:   pieceGroupId,
+			Pos:       image.Pt(int(d.randomX), int(d.randomY)),
+			Geo:       d.geo,
+			Neighbors: neighbors,
+			Picture:   pic,
+		}
 	}
 
-	// Send jobs to workers
-	for i := 0; i < pieceCount; i++ {
-		jobs <- i
+	pieces, atlas := piece.BakePieceAtlas(specs)
+	groups := make([]*piece.PieceGroup, len(pieces))
+	for i, pc := range pieces {
+		groups[i] = piece.NewPieceGroup(pc.GroupId, pc)
 	}
-	close(jobs)
 
-	wg.Wait()
-	return NewPuzzle(pieces, groups, rows, cols)
+	puz := NewPuzzle(pieces, groups, rows, cols)
+	puz.SetAtlasImage(atlas)
+	return puz
 }
 
 type pieceData struct {
