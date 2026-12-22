@@ -130,13 +130,17 @@ func (g *PieceGroup) Dispose() {
 func (g *PieceGroup) Contains(mx, my int) bool {
 	for _, p := range g.Pieces {
 		if p.Contains(mx, my) {
-			g.prevX = mx
-			g.prevY = my
 			return true
 		}
 	}
 
 	return false
+}
+
+// BeginDrag records the cursor position as the anchor for subsequent drag deltas.
+func (g *PieceGroup) BeginDrag(mx, my int) {
+	g.prevX = mx
+	g.prevY = my
 }
 
 func (g *PieceGroup) ChangePosition(mx, my int) {

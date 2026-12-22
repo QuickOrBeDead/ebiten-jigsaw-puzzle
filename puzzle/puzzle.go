@@ -47,6 +47,7 @@ func (puz *Puzzle) SetPieceBeingDragged(mx, my int) bool {
 	for i := len(puz.groupSlice) - 1; i >= 0; i-- {
 		g := puz.groupSlice[i]
 		if g.Contains(mx, my) {
+			g.BeginDrag(mx, my)
 			puz.activeGroup = g.Id
 			g.StartPickupTween()
 

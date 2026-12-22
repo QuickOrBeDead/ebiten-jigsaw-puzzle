@@ -2,6 +2,7 @@ package piece
 
 import (
 	"image"
+	"image/color"
 	"testing"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -74,5 +75,32 @@ func TestPieceGroupChangePositionLeftEdgeClamp(t *testing.T) {
 	}
 	if p2.Pos.X != 0 {
 		t.Fatalf("expected piece Pos.X clamped to 0, got %d", p2.Pos.X)
+	}
+}
+
+func TestPieceGroupContainsPureAndBeginDragSetsAnchor(t *testing.T) {
+	mask := image.NewAlpha(image.Rect(0, 0, 20, 20))
+	mask.SetAlpha(5, 5, color.Alpha{A: 255})
+
+	p := &Piece{
+		Pos:     image.Point{X: 10, Y: 10},
+		hitMask: mask,
+	}
+	g := &PieceGroup{
+		Pieces: []*Piece{p},
+		prevX:  100,
+		prevY:  200,
+	}
+
+	if !g.Contains(15, 15) {
+		t.Fatalf("expected Contains(15, 15) to be true")
+	}
+	if g.prevX != 100 || g.prevY != 200 {
+		t.Fatalf("expected Contains not to mutate prevX/prevY, got (%d, %d)", g.prevX, g.prevY)
+	}
+
+	g.BeginDrag(15, 15)
+	if g.prevX != 15 || g.prevY != 15 {
+		t.Fatalf("expected BeginDrag(15, 15) to set prevX/prevY to (15, 15), got (%d, %d)", g.prevX, g.prevY)
 	}
 }
