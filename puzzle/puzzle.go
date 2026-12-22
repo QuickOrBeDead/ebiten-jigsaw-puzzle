@@ -322,12 +322,26 @@ func (puz *Puzzle) CachedImage() *ebiten.Image {
 func (puz *Puzzle) UpdateStaticCache() image.Rectangle {
 	if puz.cachedImage == nil {
 		puz.cachedImage = ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
+		puz.cacheValid = false
+		puz.cacheDirtyRect = image.Rectangle{}
 	}
 	if !puz.cacheValid {
-		puz.cachedImage.Clear()
-		for _, g := range puz.groupSlice {
-			if (puz.activeGroup == 0 || g.Id != puz.activeGroup) && !g.HasActiveTweens() {
-				g.Draw(puz.cachedImage)
+		dirty := puz.cacheDirtyRect.Intersect(puz.cachedImage.Bounds())
+		if !dirty.Empty() {
+			if sub := common.SubImageClamped(puz.cachedImage, dirty); sub != nil {
+				sub.Clear()
+				for _, g := range puz.groupSlice {
+					if (puz.activeGroup == 0 || g.Id != puz.activeGroup) && !g.HasActiveTweens() && g.ActiveBounds().Overlaps(dirty) {
+						g.Draw(sub)
+					}
+				}
+			}
+		} else {
+			puz.cachedImage.Clear()
+			for _, g := range puz.groupSlice {
+				if (puz.activeGroup == 0 || g.Id != puz.activeGroup) && !g.HasActiveTweens() {
+					g.Draw(puz.cachedImage)
+				}
 			}
 		}
 		puz.cacheValid = true
@@ -413,6 +427,7 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 		t.MergePath(p)
 	}
 
+	puz.invalidateCacheRect(s.ActiveBounds())
 	t.ResetNeighbors(puz.pieceMap, s.Pieces)
 	t.Pieces = append(t.Pieces, s.Pieces...)
 	s.Pieces = nil

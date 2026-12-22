@@ -46,9 +46,10 @@ type GameScene struct {
 	lastTimeUpdate int64
 	elapsedTimeStr string
 
-	ghostTween  common.Tween
-	ghostAlpha  float64
-	flyingStars []flyingStar
+	ghostTween    common.Tween
+	ghostAlpha    float64
+	flyingStars   []flyingStar
+	flyingStarImg *ebiten.Image
 
 	ghostViewed bool
 	hintsUsed   int32
@@ -406,8 +407,7 @@ func (g *GameScene) drawActiveOverlays(screen *ebiten.Image) image.Rectangle {
 		dirty = g.puzzle.ActiveDrawBounds()
 	}
 	if len(g.flyingStars) > 0 {
-		g.drawFlyingStars(screen)
-		dirty = image.Rect(0, 0, common.ScreenWidth, common.ScreenHeight)
+		dirty = dirty.Union(g.drawFlyingStars(screen))
 	}
 	if !g.hintUntil.IsZero() && time.Now().Before(g.hintUntil) {
 		g.drawHintOverlay(screen)

@@ -86,6 +86,8 @@ type GameHUD struct {
 	comboTween    common.Tween
 	starTweens    [3]common.Tween
 	deferredStars [3]bool
+	litStarImg    *ebiten.Image
+	dimStarImg    *ebiten.Image
 }
 
 func newGameHUD(textR *common.TextRenderer) GameHUD {
@@ -312,17 +314,11 @@ func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 		sx := fillX + float32(progressFillMaxW)*pos
 		sy := fillY + 19
 		vector.FillRect(dst, sx-1, fillY+5, 2, 7, hudGoldFill, false)
-		fillClr := hudWellFill
-		if h.stars >= i+1 && !h.deferredStars[i] {
-			fillClr = hudGoldLit
-		}
-		outerR := float32(10)
-		innerR := float32(4.5)
+		lit := h.stars >= i+1 && !h.deferredStars[i]
+		scale := float32(1.0)
 		if h.starTweens[i].Active() {
 			p := h.starTweens[i].Progress()
-			scale := float32(1.0 + 0.45*math.Sin(p*math.Pi))
-			outerR *= scale
-			innerR *= scale
+			scale = float32(1.0 + 0.45*math.Sin(p*math.Pi))
 			haloR := float32(10 + 14*common.EaseOutCubic(p))
 			haloA := uint8(200 * (1 - p))
 			if haloA > 0 {
@@ -335,8 +331,29 @@ func (h *GameHUD) renderProgress(dst *ebiten.Image) {
 				vector.StrokeCircle(dst, sx, sy, haloR, 2, haloClr, true)
 			}
 		}
-		common.DrawStar(dst, sx, sy, outerR, innerR, fillClr, 1.5, hudGoldFill)
+		starImg := h.starSprite(lit)
+		var op ebiten.DrawImageOptions
+		op.Filter = ebiten.FilterLinear
+		op.GeoM.Translate(-16, -16)
+		op.GeoM.Scale(float64(scale), float64(scale))
+		op.GeoM.Translate(float64(sx), float64(sy))
+		dst.DrawImage(starImg, &op)
 	}
+}
+
+func (h *GameHUD) starSprite(lit bool) *ebiten.Image {
+	if lit {
+		if h.litStarImg == nil {
+			h.litStarImg = ebiten.NewImage(32, 32)
+			common.DrawStar(h.litStarImg, 16, 16, 10, 4.5, hudGoldLit, 1.5, hudGoldFill)
+		}
+		return h.litStarImg
+	}
+	if h.dimStarImg == nil {
+		h.dimStarImg = ebiten.NewImage(32, 32)
+		common.DrawStar(h.dimStarImg, 16, 16, 10, 4.5, hudWellFill, 1.5, hudGoldFill)
+	}
+	return h.dimStarImg
 }
 
 func buildHUDFrameCache(text *common.TextRenderer) *ebiten.Image {

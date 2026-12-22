@@ -1,6 +1,7 @@
 package game
 
 import (
+	"image"
 	"image/color"
 	"math"
 	"time"
@@ -235,7 +236,17 @@ func (g *GameScene) updateFlyingStars(dt float64) bool {
 	return true
 }
 
-func (g *GameScene) drawFlyingStars(dst *ebiten.Image) {
+func (g *GameScene) drawFlyingStars(dst *ebiten.Image) image.Rectangle {
+	var dirty image.Rectangle
+	if len(g.flyingStars) == 0 {
+		return dirty
+	}
+	if g.flyingStarImg == nil {
+		g.flyingStarImg = ebiten.NewImage(64, 64)
+		common.DrawStar(g.flyingStarImg, 32, 32, 20, 9, hudGoldLit, 2.5, hudGoldBorder)
+	}
+	var op ebiten.DrawImageOptions
+	op.Filter = ebiten.FilterLinear
 	for i := range g.flyingStars {
 		fs := &g.flyingStars[i]
 		t := fs.flyTween.Value()
@@ -252,8 +263,13 @@ func (g *GameScene) drawFlyingStars(dst *ebiten.Image) {
 		if scale <= 0.02 {
 			continue
 		}
-		outerR := float32(20 * scale)
-		innerR := float32(9 * scale)
-		common.DrawStar(dst, float32(x), float32(y), outerR, innerR, hudGoldLit, 2.5, hudGoldBorder)
+		op.GeoM.Reset()
+		op.GeoM.Translate(-32, -32)
+		op.GeoM.Scale(scale, scale)
+		op.GeoM.Translate(x, y)
+		dst.DrawImage(g.flyingStarImg, &op)
+		pad := int(math.Ceil(20*scale)) + 5
+		dirty = dirty.Union(image.Rect(int(x)-pad, int(y)-pad, int(x)+pad, int(y)+pad))
 	}
+	return dirty
 }
