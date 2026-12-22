@@ -61,22 +61,34 @@ func localStorageSetItem(key, value string) {
 	ls.Call("setItem", key, value)
 }
 
-func loadSettings() {
-	raw, ok := localStorageGetItem(settingsStorageKey)
+func loadJSONStorage[T any](key string) (*T, bool) {
+	raw, ok := localStorageGetItem(key)
 	if !ok {
-		return
+		return nil, false
 	}
-	var loaded SettingsData
+	var loaded T
 	if err := json.Unmarshal([]byte(raw), &loaded); err != nil {
+		log.Printf("storage: failed to parse %q: %v", key, err)
+		return nil, false
+	}
+	return &loaded, true
+}
+
+func saveJSONStorage(key string, v any) {
+	data, err := json.Marshal(v)
+	if err != nil {
+		log.Printf("storage: failed to marshal %q: %v", key, err)
 		return
 	}
-	settings = &loaded
+	localStorageSetItem(key, string(data))
+}
+
+func loadSettings() {
+	if loaded, ok := loadJSONStorage[SettingsData](settingsStorageKey); ok {
+		settings = loaded
+	}
 }
 
 func SaveSettings() {
-	data, err := json.Marshal(settings)
-	if err != nil {
-		return
-	}
-	localStorageSetItem(settingsStorageKey, string(data))
+	saveJSONStorage(settingsStorageKey, settings)
 }

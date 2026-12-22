@@ -10,7 +10,6 @@ import (
 	"log"
 	"math"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -374,11 +373,11 @@ func (s *StartGameScene) Draw(screen *ebiten.Image, context *common.SceneContext
 	}
 
 	dst := s.frame.Image()
-	painted := paintGalleryButtonPatch(dst, s.pageBg, s.backBtn)
-	if s.catIdx > 0 && paintGalleryButtonPatch(dst, s.pageBg, s.prevBtn) {
+	painted := common.PaintWidgetPatch(dst, s.pageBg, s.backBtn)
+	if s.catIdx > 0 && common.PaintWidgetPatch(dst, s.pageBg, s.prevBtn) {
 		painted = true
 	}
-	if s.catIdx+1 < len(s.categories) && paintGalleryButtonPatch(dst, s.pageBg, s.nextBtn) {
+	if s.catIdx+1 < len(s.categories) && common.PaintWidgetPatch(dst, s.pageBg, s.nextBtn) {
 		painted = true
 	}
 
@@ -455,20 +454,6 @@ func (s *StartGameScene) paintCardPatch(dst *ebiten.Image, slot *common.SaveSlot
 	}
 	isCurrent := unlocked && !prog.Completed
 	s.drawPuzzleCard(dst, c, unlocked, isCurrent, prog)
-}
-
-func paintGalleryButtonPatch(dst, bg *ebiten.Image, btn *common.Button) bool {
-	if !btn.IsDirty() {
-		return false
-	}
-	rect := btn.Bounds()
-	if sub := common.SubImageClamped(bg, rect); sub != nil {
-		var op ebiten.DrawImageOptions
-		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
-		dst.DrawImage(sub, &op)
-	}
-	btn.Draw(dst)
-	return true
 }
 
 func (s *StartGameScene) drawTopHUD(screen *ebiten.Image, slot *common.SaveSlot) {
@@ -563,7 +548,7 @@ func (s *StartGameScene) drawTopHUD(screen *ebiten.Image, slot *common.SaveSlot)
 	s.text.SetAlign(etxt.Right)
 	s.text.SetColor(psGoldLit)
 	s.text.SetSize(13)
-	s.text.Draw(screen, formatPoints(slot.TotalPoints()), int(x3+w3-wellPad), midY)
+	s.text.Draw(screen, common.FormatIntWithCommas(slot.TotalPoints()), int(x3+w3-wellPad), midY)
 }
 
 func (s *StartGameScene) drawCategoryBar(screen *ebiten.Image) {
@@ -738,7 +723,7 @@ func (s *StartGameScene) drawPuzzleCard(screen *ebiten.Image, c *puzzleCard, unl
 	s.text.SetAlign(etxt.Right)
 	s.text.SetSize(11)
 	s.text.SetColor(psInkScore)
-	s.text.Draw(screen, formatPoints(prog.BestScore)+" pts", int(c.x+c.w-10), int(starY))
+	s.text.Draw(screen, common.FormatIntWithCommas(prog.BestScore)+" pts", int(c.x+c.w-10), int(starY))
 }
 
 func buildRoundedHalo(w, h, r, pad float32) *ebiten.Image {
@@ -893,22 +878,6 @@ func drawLockMedallion(dst *ebiten.Image, cx, cy float32) {
 	common.StrokePathWithColor(dst, &shackle, 0, 0, 2.2, psValueColor, true)
 	common.DrawRoundedPanel(dst, cx-8, cy-2.5, 16, 12, 3, psGoldTop, 1, psGoldBorder, false)
 	vector.FillRect(dst, cx-1.5, cy+1, 3, 4, psWellTop, false)
-}
-
-func formatPoints(v int32) string {
-	s := strconv.FormatInt(int64(v), 10)
-	if len(s) <= 3 {
-		return s
-	}
-	n := len(s)
-	out := make([]byte, 0, n+(n-1)/3)
-	for i := 0; i < n; i++ {
-		if i > 0 && (n-i)%3 == 0 {
-			out = append(out, ',')
-		}
-		out = append(out, s[i])
-	}
-	return string(out)
 }
 
 func loadPuzzleManifest(dir string) (puzzleManifest, error) {

@@ -283,7 +283,7 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	g.text.Draw(screen, "FINAL SCORE", int(innerX+16), int(heroY+20))
 	g.text.SetColor(hudGoldLit)
 	g.text.SetSize(32)
-	g.text.Draw(screen, formatScore(shownFinalScore), int(innerX+16), int(heroY+48))
+	g.text.Draw(screen, common.FormatIntWithCommas(shownFinalScore), int(innerX+16), int(heroY+48))
 
 	g.text.SetAlign(etxt.Right)
 	g.text.SetSize(12)
@@ -309,13 +309,13 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	vector.FillRect(screen, innerX+14, panelY+28, leftW-28, 1, compDividerColor, false)
 
 	y := int(panelY + 46)
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Base Score (%d × 50)", g.puzzle.PieceCount), formatScore(s.baseScore), hudWellValueColor)
+	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Base Score (%d × 50)", g.puzzle.PieceCount), common.FormatIntWithCommas(s.baseScore), hudWellValueColor)
 	y += 22
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, "Combo Bonus", "+"+formatScore(s.comboBonus), compBonusEarned)
+	drawBonusRow(g.text, screen, rowLeft, rowRight, y, "Combo Bonus", "+"+common.FormatIntWithCommas(s.comboBonus), compBonusEarned)
 	y += 22
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Completion Bonus (%d × 25)", g.puzzle.PieceCount), "+"+formatScore(s.completionBonus), compBonusEarned)
+	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Completion Bonus (%d × 25)", g.puzzle.PieceCount), "+"+common.FormatIntWithCommas(s.completionBonus), compBonusEarned)
 	y += 22
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Efficiency Bonus (%d%%)", s.efficiencyPct), "+"+formatScore(s.efficiencyBonus), compBonusEarned)
+	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Efficiency Bonus (%d%%)", s.efficiencyPct), "+"+common.FormatIntWithCommas(s.efficiencyBonus), compBonusEarned)
 
 	vector.FillRect(screen, innerX+14, float32(y+11), leftW-28, 1, compDividerColor, false)
 	y += 24
@@ -335,7 +335,7 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 		g.text.SetAlign(etxt.Center)
 		g.text.SetSize(12)
 		g.text.SetColor(hudGoldTop)
-		g.text.Draw(screen, fmt.Sprintf("Total Multiplier: ×%.2f (+%s)", s.multiplier, formatScore(s.multiplierBonus)), int(innerX+leftW/2), int(panelY+panelH-12))
+		g.text.Draw(screen, fmt.Sprintf("Total Multiplier: ×%.2f (+%s)", s.multiplier, common.FormatIntWithCommas(s.multiplierBonus)), int(innerX+leftW/2), int(panelY+panelH-12))
 	}
 
 	// Right column: Up Next preview card (or Collection Complete)
@@ -428,27 +428,4 @@ func drawBonusRow(text *common.TextRenderer, dst *ebiten.Image, leftX, rightX, y
 	text.SetAlign(etxt.Right)
 	text.SetColor(valueColor)
 	text.Draw(dst, value, rightX, y)
-}
-
-func formatScore(v int32) string {
-	s := strconv.FormatInt(int64(v), 10)
-	if len(s) <= 3 {
-		return s
-	}
-	neg := s[0] == '-'
-	if neg {
-		s = s[1:]
-	}
-	n := len(s)
-	out := make([]byte, 0, n+(n-1)/3+1)
-	if neg {
-		out = append(out, '-')
-	}
-	for i := 0; i < n; i++ {
-		if i > 0 && (n-i)%3 == 0 {
-			out = append(out, ',')
-		}
-		out = append(out, s[i])
-	}
-	return string(out)
 }

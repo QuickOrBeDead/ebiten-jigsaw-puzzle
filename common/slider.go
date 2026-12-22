@@ -200,9 +200,9 @@ func (s *Slider) Draw(screen *ebiten.Image) {
 
 	thumbColor := s.ThumbColor
 	if s.dragging {
-		thumbColor = mixColors(s.ThumbHoverColor, s.ThumbActiveColor, s.activeProgress)
+		thumbColor = LerpColor(s.ThumbHoverColor, s.ThumbActiveColor, s.activeProgress)
 	} else if s.hovered {
-		thumbColor = mixColors(s.ThumbColor, s.ThumbHoverColor, s.hoverProgress)
+		thumbColor = LerpColor(s.ThumbColor, s.ThumbHoverColor, s.hoverProgress)
 	}
 
 	s.thumbPath.Reset()
@@ -216,13 +216,4 @@ func (s *Slider) Draw(screen *ebiten.Image) {
 func drawTrack(screen *ebiten.Image, x, y, w, h float32, c color.RGBA) {
 	path := RoundedRectPath(x, y, w, h, h/2)
 	FillPathWithColor(screen, path, 0, 0, c, true)
-}
-
-func mixColors(a, b color.RGBA, t float32) color.RGBA {
-	return color.RGBA{
-		R: uint8(float32(a.R) + (float32(b.R)-float32(a.R))*t),
-		G: uint8(float32(a.G) + (float32(b.G)-float32(a.G))*t),
-		B: uint8(float32(a.B) + (float32(b.B)-float32(a.B))*t),
-		A: uint8(float32(a.A) + (float32(b.A)-float32(a.A))*t),
-	}
 }

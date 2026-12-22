@@ -103,10 +103,9 @@ var buttonColorDefs = map[ButtonColor]buttonColorDef{
 }
 
 type buttonCache struct {
-	items           []*buttonCacheItem
-	ids             map[buttonCacheKey]int
-	index           int
-	drawButtonBevel bool
+	items []*buttonCacheItem
+	ids   map[buttonCacheKey]int
+	index int
 }
 
 type buttonCacheItem struct {
@@ -127,10 +126,9 @@ var buttonCacheManager *buttonCache
 
 func init() {
 	buttonCacheManager = &buttonCache{
-		items:           []*buttonCacheItem{},
-		ids:             make(map[buttonCacheKey]int),
-		index:           0,
-		drawButtonBevel: false,
+		items: []*buttonCacheItem{},
+		ids:   make(map[buttonCacheKey]int),
+		index: 0,
 	}
 }
 
@@ -183,7 +181,11 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 		stateImg := ebiten.NewImage(imgW, imgH)
 		defer stateImg.Deallocate()
 		stateImg.DrawImage(img, nil)
-		col := getColor(baseColor, clr.hoverColor, hovered)
+		hoverT := float32(0)
+		if hovered {
+			hoverT = 1
+		}
+		col := LerpColor(baseColor, clr.hoverColor, hoverT)
 
 		if clr.bottomColor.A > 0 {
 			botCol := clr.bottomColor
@@ -193,8 +195,6 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 				botCol = clr.hoverBottomColor
 			}
 			DrawGradientRoundedPanel(stateImg, 1, 1, totalW-2, height-2, r, col, botCol, 0, nil, false)
-		} else if b.drawButtonBevel {
-			drawButtonBevel(stateImg, 0, 0, width, height, cornerRadius, col, pressed, DefaultButtonShaderConfig)
 		} else {
 			FillPathWithColor(stateImg, path, 0, 0, col, true)
 		}
@@ -226,22 +226,6 @@ func (b *buttonCache) addImage(btnSize ButtonSize, btnColor ButtonColor, btnType
 
 	b.items = append(b.items, item)
 	return item
-}
-
-func getColor(buttonColor, hoverColor color.RGBA, isHovered bool) color.RGBA {
-	baseColor := buttonColor
-
-	hover := float32(0)
-	if isHovered {
-		hover = 1.
-	}
-
-	r := float32(baseColor.R) + (float32(hoverColor.R)-float32(baseColor.R))*hover
-	g := float32(baseColor.G) + (float32(hoverColor.G)-float32(baseColor.G))*hover
-	bl := float32(baseColor.B) + (float32(hoverColor.B)-float32(baseColor.B))*hover
-	a := float32(baseColor.A) + (float32(hoverColor.A)-float32(baseColor.A))*hover
-	currentColor := color.RGBA{R: uint8(r), G: uint8(g), B: uint8(bl), A: uint8(a)}
-	return currentColor
 }
 
 func btnShadowOffset(isPressed bool) int {

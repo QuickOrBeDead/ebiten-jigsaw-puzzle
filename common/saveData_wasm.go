@@ -2,10 +2,6 @@
 
 package common
 
-import (
-	"encoding/json"
-)
-
 const savesStorageKey = "ebiten-jigsaw-puzzle.saves"
 
 func initSaveStorage() {
@@ -13,12 +9,8 @@ func initSaveStorage() {
 }
 
 func loadSaveData() {
-	raw, ok := localStorageGetItem(savesStorageKey)
+	loaded, ok := loadJSONStorage[SaveData](savesStorageKey)
 	if !ok {
-		return
-	}
-	var loaded SaveData
-	if err := json.Unmarshal([]byte(raw), &loaded); err != nil {
 		return
 	}
 	for i := range loaded.Slots {
@@ -26,13 +18,9 @@ func loadSaveData() {
 			loaded.Slots[i].ensureMap()
 		}
 	}
-	saveData = &loaded
+	saveData = loaded
 }
 
 func SaveGameData() {
-	data, err := json.Marshal(saveData)
-	if err != nil {
-		return
-	}
-	localStorageSetItem(savesStorageKey, string(data))
+	saveJSONStorage(savesStorageKey, saveData)
 }

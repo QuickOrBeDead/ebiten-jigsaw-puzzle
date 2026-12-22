@@ -3,6 +3,7 @@ package common
 import (
 	"image/color"
 	"log"
+	"strconv"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/assets"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -107,4 +108,31 @@ func (t *TextRenderer) SetSize(size float64) {
 
 func (t *TextRenderer) SetFont(fontName string) {
 	t.font = getFont(fontName)
+}
+
+// FormatIntWithCommas formats an integer with thousands separators (e.g., 12345 -> "12,345").
+func FormatIntWithCommas(v int32) string {
+	s := strconv.FormatInt(int64(v), 10)
+	neg := len(s) > 0 && s[0] == '-'
+	if neg {
+		s = s[1:]
+	}
+	if len(s) <= 3 {
+		if neg {
+			return "-" + s
+		}
+		return s
+	}
+	n := len(s)
+	out := make([]byte, 0, n+(n-1)/3+1)
+	if neg {
+		out = append(out, '-')
+	}
+	for i := 0; i < n; i++ {
+		if i > 0 && (n-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, s[i])
+	}
+	return string(out)
 }

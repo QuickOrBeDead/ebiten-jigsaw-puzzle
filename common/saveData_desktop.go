@@ -12,30 +12,56 @@ import (
 
 var savesPath string
 
-func initSaveStorage() {
+func resolveConfigPath(tag, filename string) string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		log.Printf("saveData: failed to resolve config dir: %v", err)
-	} else {
-		savesPath = filepath.Join(dir, "ebiten-jigsaw-puzzle", "saves.json")
+		log.Printf("%s: failed to resolve config dir: %v", tag, err)
+		return ""
 	}
+	return filepath.Join(dir, "ebiten-jigsaw-puzzle", filename)
+}
+
+func loadJSONFile[T any](path, tag string) (*T, bool) {
+	if path == "" {
+		return nil, false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("%s: failed to read %s: %v", tag, path, err)
+		}
+		return nil, false
+	}
+	var loaded T
+	if err := json.Unmarshal(data, &loaded); err != nil {
+		log.Printf("%s: failed to parse %s: %v", tag, path, err)
+		return nil, false
+	}
+	return &loaded, true
+}
+
+func saveJSONFile(path, tag string, v any) {
+	if path == "" {
+		return
+	}
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		log.Printf("%s: failed to marshal data: %v", tag, err)
+		return
+	}
+	if err := writeFileAtomic(path, data); err != nil {
+		log.Printf("%s: failed to write %s: %v", tag, path, err)
+	}
+}
+
+func initSaveStorage() {
+	savesPath = resolveConfigPath("saveData", "saves.json")
 	loadSaveData()
 }
 
 func loadSaveData() {
-	if savesPath == "" {
-		return
-	}
-	data, err := os.ReadFile(savesPath)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			log.Printf("saveData: failed to read %s: %v", savesPath, err)
-		}
-		return
-	}
-	var loaded SaveData
-	if err := json.Unmarshal(data, &loaded); err != nil {
-		log.Printf("saveData: failed to parse %s: %v", savesPath, err)
+	loaded, ok := loadJSONFile[SaveData](savesPath, "saveData")
+	if !ok {
 		return
 	}
 	for i := range loaded.Slots {
@@ -43,21 +69,11 @@ func loadSaveData() {
 			loaded.Slots[i].ensureMap()
 		}
 	}
-	saveData = &loaded
+	saveData = loaded
 }
 
 func SaveGameData() {
-	if savesPath == "" {
-		return
-	}
-	data, err := json.MarshalIndent(saveData, "", "  ")
-	if err != nil {
-		log.Printf("saveData: failed to marshal save data: %v", err)
-		return
-	}
-	if err := writeFileAtomic(savesPath, data); err != nil {
-		log.Printf("saveData: failed to write %s: %v", savesPath, err)
-	}
+	saveJSONFile(savesPath, "saveData", saveData)
 }
 
 func writeFileAtomic(path string, data []byte) error {

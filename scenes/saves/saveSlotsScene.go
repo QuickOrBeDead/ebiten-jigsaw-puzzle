@@ -254,18 +254,18 @@ func (s *SaveSlotsScene) Draw(screen *ebiten.Image, context *common.SceneContext
 	}
 
 	dst := s.frame.Image()
-	painted := paintSlotButtonPatch(dst, s.slotsBg, s.backBtn)
+	painted := common.PaintWidgetPatch(dst, s.slotsBg, s.backBtn)
 	data := common.GetSaveData()
 	for i := 0; i < common.NumSaveSlots; i++ {
 		if data.Slots[i].Used {
-			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].playBtn) {
+			if common.PaintWidgetPatch(dst, s.slotsBg, s.buttons[i].playBtn) {
 				painted = true
 			}
-			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].deleteBtn) {
+			if common.PaintWidgetPatch(dst, s.slotsBg, s.buttons[i].deleteBtn) {
 				painted = true
 			}
 		} else {
-			if paintSlotButtonPatch(dst, s.slotsBg, s.buttons[i].newBtn) {
+			if common.PaintWidgetPatch(dst, s.slotsBg, s.buttons[i].newBtn) {
 				painted = true
 			}
 		}
@@ -314,20 +314,6 @@ func (s *SaveSlotsScene) bakeSlotsBg() {
 			s.drawUsedSlot(s.slotsBg, i, slot, x, y, w, h)
 		}
 	}
-}
-
-func paintSlotButtonPatch(dst, bg *ebiten.Image, btn *common.Button) bool {
-	if !btn.IsDirty() {
-		return false
-	}
-	rect := btn.Bounds()
-	if sub := common.SubImageClamped(bg, rect); sub != nil {
-		var op ebiten.DrawImageOptions
-		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
-		dst.DrawImage(sub, &op)
-	}
-	btn.Draw(dst)
-	return true
 }
 
 func (s *SaveSlotsScene) drawDeleteConfirm(screen *ebiten.Image, slot *common.SaveSlot) {

@@ -40,25 +40,29 @@ func (s *Stage) DrawAll(dst *ebiten.Image) {
 	}
 }
 
+// PaintWidgetPatch restores background pixels under w if w is dirty and redraws it.
+// Returns true if w was repainted.
+func PaintWidgetPatch(dst, bg *ebiten.Image, w Widget) bool {
+	if !w.IsDirty() {
+		return false
+	}
+	if sub := SubImageClamped(bg, w.Bounds()); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+		dst.DrawImage(sub, &op)
+	}
+	w.Draw(dst)
+	return true
+}
+
 // PaintPatch restores background pixels under each dirty widget and redraws it.
 // Returns true if at least one widget was repainted.
 func (s *Stage) PaintPatch(dst, bg *ebiten.Image) bool {
-	var op ebiten.DrawImageOptions
 	painted := false
-
 	for _, w := range s.widgets {
-		if !w.IsDirty() {
-			continue
+		if PaintWidgetPatch(dst, bg, w) {
+			painted = true
 		}
-		rect := w.Bounds()
-		if sub := SubImageClamped(bg, rect); sub != nil {
-			op.GeoM.Reset()
-			op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
-			dst.DrawImage(sub, &op)
-		}
-		w.Draw(dst)
-		painted = true
 	}
-
 	return painted
 }

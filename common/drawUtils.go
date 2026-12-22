@@ -231,6 +231,22 @@ func DrawSoftShadow(screen *ebiten.Image, x, y, w, h float32, shadowColor color.
 	}
 }
 
+// LerpColor linearly interpolates between two RGBA colors with t in [0, 1].
+func LerpColor(a, b color.RGBA, t float32) color.RGBA {
+	if t <= 0 {
+		return a
+	}
+	if t >= 1 {
+		return b
+	}
+	return color.RGBA{
+		R: uint8(float32(a.R) + (float32(b.R)-float32(a.R))*t),
+		G: uint8(float32(a.G) + (float32(b.G)-float32(a.G))*t),
+		B: uint8(float32(a.B) + (float32(b.B)-float32(a.B))*t),
+		A: uint8(float32(a.A) + (float32(b.A)-float32(a.A))*t),
+	}
+}
+
 // Helper to extract RGBA values from color.Color
 func getRGBA(c color.Color) color.RGBA {
 	r, g, b, a := c.RGBA()
