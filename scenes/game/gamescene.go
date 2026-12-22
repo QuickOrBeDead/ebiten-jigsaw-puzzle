@@ -48,8 +48,11 @@ type GameScene struct {
 
 	ghostTween    common.Tween
 	ghostAlpha    float64
-	flyingStars   []flyingStar
-	flyingStarImg *ebiten.Image
+	flyingStars    []flyingStar
+	flyingStarImg  *ebiten.Image
+	compStarLitImg *ebiten.Image
+	compStarDimImg *ebiten.Image
+	compCardCache  *ebiten.Image
 
 	ghostViewed bool
 	hintsUsed   int32
@@ -65,6 +68,7 @@ type GameScene struct {
 	autoPlayActive     bool
 	autoPlayPinned     bool
 	boardRedraw        bool
+	compBannerDirty    bool
 	prevBoardDirtyRect image.Rectangle
 
 	text *common.TextRenderer
@@ -170,6 +174,10 @@ func (g *GameScene) disposePuzzleResources() {
 		g.puzzleImage = nil
 	}
 	g.previewImage = nil
+	if g.compCardCache != nil {
+		g.compCardCache.Deallocate()
+		g.compCardCache = nil
+	}
 }
 
 func (g *GameScene) Init() {
@@ -224,6 +232,7 @@ func (g *GameScene) Init() {
 	g.flyingStars = nil
 	g.prevBoardDirtyRect = image.Rectangle{}
 	g.boardRedraw = false
+	g.compBannerDirty = false
 	g.onProgress.Emit(0)
 
 	g.resetCombo()
@@ -252,7 +261,7 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 		hasInput := g.updateCompletionButtons(context)
 		if g.updateCompletionTweens(dt) {
 			hasInput = true
-			g.frame.MarkDirty()
+			g.compBannerDirty = true
 		}
 		if g.hud.UpdateTweens(dt) {
 			hasInput = true
@@ -340,6 +349,28 @@ func (g *GameScene) MarkDirty() {
 }
 
 func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
+	if g.isPuzzleCompleted {
+		frameDirty := g.frame.IsDirty()
+		if g.boardRedraw || (g.puzzle != nil && (!g.puzzle.IsCacheValid() || g.puzzle.HasActiveDraw())) {
+			g.frame.MarkDirty()
+			frameDirty = true
+		}
+		if frameDirty {
+			g.frame.Draw(screen, g.renderFrame)
+			g.boardRedraw = false
+			g.prevBoardDirtyRect = image.Rectangle{}
+			g.compBannerDirty = true
+		}
+		if g.compBannerDirty {
+			if !frameDirty {
+				screen.DrawImage(g.frame.Image(), nil)
+			}
+			g.drawCompletionBanner(screen)
+			g.compBannerDirty = false
+		}
+		return
+	}
+
 	if g.frame.IsDirty() {
 		g.frame.Draw(screen, g.renderFrame)
 		g.drawBoard(screen)
@@ -444,11 +475,14 @@ func (g *GameScene) updateProgress(now time.Time) {
 
 func (g *GameScene) renderFrame(dst *ebiten.Image) {
 	dst.DrawImage(g.boardBg, nil)
+	if g.isPuzzleCompleted {
+		g.drawBoard(dst)
+		if g.puzzle != nil {
+			g.puzzle.DrawActive(dst)
+		}
+	}
 	g.drawFooter(dst)
 	g.stage.DrawAll(dst)
-	if g.isPuzzleCompleted {
-		g.drawCompletionBanner(dst)
-	}
 }
 
 func (g *GameScene) calculateFinalScore() {

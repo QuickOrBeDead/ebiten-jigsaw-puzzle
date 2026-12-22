@@ -5,8 +5,8 @@ set -euo pipefail
 # Builds and launches the game, waits for startup/idle settling, samples
 # CPU/GPU/RSS/VRAM via /proc, and fails if averages or peaks exceed thresholds.
 
-WARMUP_SEC="${WARMUP_SEC:-4}"
-SAMPLES="${SAMPLES:-15}"
+WARMUP_SEC="${WARMUP_SEC:-1}"
+SAMPLES="${SAMPLES:-20}"
 INTERVAL="${INTERVAL:-1}"
 
 MAX_AVG_CPU="${MAX_AVG_CPU:-3.00}"
@@ -19,6 +19,7 @@ CORES="$(nproc 2>/dev/null || echo 1)"
 CLK_TCK="$(getconf CLK_TCK 2>/dev/null || echo 100)"
 
 BIN_PATH="$(mktemp /tmp/ebiten-jigsaw-perf.XXXXXX)"
+LOG_PATH="$(mktemp /tmp/ebiten-jigsaw-perf-log.XXXXXX)"
 GAME_PID=""
 
 cleanup() {
@@ -26,7 +27,7 @@ cleanup() {
 		kill "$GAME_PID" 2>/dev/null || true
 		wait "$GAME_PID" 2>/dev/null || true
 	fi
-	rm -f "$BIN_PATH"
+	rm -f "$BIN_PATH" "$LOG_PATH"
 }
 trap cleanup EXIT
 
@@ -65,8 +66,8 @@ read_proc_gpu() {
 echo "Building binary..."
 go build -o "$BIN_PATH" .
 
-echo "Starting game with autopilot (JIGSAW_PERF_PLAY=1, warmup=${WARMUP_SEC}s, samples=${SAMPLES}, interval=${INTERVAL}s)..."
-JIGSAW_PERF_PLAY=1 "$BIN_PATH" >/dev/null 2>&1 &
+echo "Starting game with autopilot (JIGSAW_PERF_PLAY=1 JIGSAW_PERF_COMPLETE=1, warmup=${WARMUP_SEC}s, samples=${SAMPLES}, interval=${INTERVAL}s)..."
+JIGSAW_PERF_PLAY=1 JIGSAW_PERF_COMPLETE="${JIGSAW_PERF_COMPLETE:-1}" "$BIN_PATH" >"$LOG_PATH" 2>&1 &
 GAME_PID=$!
 
 sleep "$WARMUP_SEC"
@@ -140,6 +141,9 @@ echo ""
 echo "CPU summary (${samples} samples): avg=${cpu_avg}%  min=${cpu_min}%  max=${cpu_max}%  (thresholds: avg<=${MAX_AVG_CPU}%, max<=${MAX_PEAK_CPU}%)"
 echo "GPU summary (${samples} samples): avg=${gpu_avg}%  min=${gpu_min}%  max=${gpu_max}%  (thresholds: avg<=${MAX_AVG_GPU}%, max<=${MAX_PEAK_GPU}%)"
 echo "RSS peak: ${rss_max} MB (threshold: <=${MAX_RSS_MB} MB)"
+echo ""
+echo "Autopilot events:"
+grep "perf_play:" "$LOG_PATH" || true
 
 failed=0
 check_le() {

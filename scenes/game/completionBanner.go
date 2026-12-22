@@ -167,7 +167,7 @@ func (g *GameScene) updateCompletionButtons(context *common.SceneContext) bool {
 		btn.Y = origY
 		if changed {
 			hasInput = true
-			g.frame.MarkDirty()
+			g.compBannerDirty = true
 		}
 		if !btn.Clicked() {
 			continue
@@ -193,6 +193,142 @@ func (g *GameScene) updateCompletionButtons(context *common.SceneContext) bool {
 	return hasInput
 }
 
+func (g *GameScene) drawBannerStar(dst *ebiten.Image, cx, cy, scale float32, lit bool) {
+	var img *ebiten.Image
+	if lit {
+		if g.compStarLitImg == nil {
+			g.compStarLitImg = ebiten.NewImage(76, 76)
+			common.DrawStar(g.compStarLitImg, 38, 38, 30, 13.5, hudGoldLit, 3, hudGoldBorder)
+		}
+		img = g.compStarLitImg
+	} else {
+		if g.compStarDimImg == nil {
+			g.compStarDimImg = ebiten.NewImage(76, 76)
+			common.DrawStar(g.compStarDimImg, 38, 38, 30, 13.5, hudWellFill, 3, hudGoldBorder)
+		}
+		img = g.compStarDimImg
+	}
+	var op ebiten.DrawImageOptions
+	op.Filter = ebiten.FilterLinear
+	op.GeoM.Translate(-38, -38)
+	op.GeoM.Scale(float64(scale), float64(scale))
+	op.GeoM.Translate(float64(cx), float64(cy))
+	dst.DrawImage(img, &op)
+}
+
+func (g *GameScene) ensureCompCardCache() {
+	if g.compCardCache != nil {
+		return
+	}
+	const pad = 4
+	w := int(compCardW) + pad*2
+	h := int(compCardH) + pad*2
+	dst := ebiten.NewImage(w, h)
+
+	const cx float32 = pad
+	const cy float32 = pad
+
+	// Main gold card
+	common.DrawGradientRoundedPanel(dst, cx, cy, compCardW, compCardH, 22, hudGoldTop, hudGoldBottom, 2.5, hudGoldBorder, true)
+
+	// Side rivets
+	var rivet vector.Path
+	for _, rx := range [2]float32{cx + 20, cx + compCardW - 20} {
+		rivet.Reset()
+		rivet.Arc(rx, cy+26, 5, 0, 2*math.Pi, vector.Clockwise)
+		common.FillPathWithColor(dst, &rivet, 0, 0, hudGoldFill, true)
+		common.StrokePathWithColor(dst, &rivet, 0, 0, 2, hudGoldBorder, true)
+	}
+
+	// Title & subtitle
+	centerX := cx + compCardW/2
+	g.text.SetAlign(etxt.Center)
+	g.text.SetColor(hudWellFill)
+	g.text.SetSize(26)
+	g.text.Draw(dst, "Puzzle Completed!", int(centerX), int(cy+54))
+
+	g.text.SetColor(compSubtitleColor)
+	g.text.SetSize(13)
+	g.text.Draw(dst, fmt.Sprintf("%s  •  %d Pieces", g.pictureName, g.puzzle.PieceCount), int(centerX), int(cy+76))
+
+	innerX := cx + compCardPad
+	innerW := compCardW - 2*compCardPad
+	const colGap float32 = 14
+	const leftW float32 = 368
+	rightW := innerW - leftW - colGap
+	rightX := innerX + leftW + colGap
+	s := g.scoreSummary
+
+	// Left column: Final Score + Time/Moves hero well (score text drawn dynamically)
+	heroY := cy + 90
+	const heroH float32 = 72
+	common.DrawGradientRoundedPanel(dst, innerX, heroY, leftW, heroH, 16, hudWellTop, hudWellBottom, 2, hudGoldBorder, false)
+	g.text.SetAlign(etxt.Left)
+	g.text.SetColor(hudWellLabelColor)
+	g.text.SetSize(11)
+	g.text.Draw(dst, "FINAL SCORE", int(innerX+16), int(heroY+20))
+
+	g.text.SetAlign(etxt.Right)
+	g.text.SetSize(12)
+	g.text.SetColor(hudWellLabelColor)
+	g.text.Draw(dst, "TIME   ", int(innerX+leftW-70), int(heroY+25))
+	g.text.Draw(dst, "MOVES   ", int(innerX+leftW-70), int(heroY+49))
+	g.text.SetSize(15)
+	g.text.SetColor(hudWellValueColor)
+	g.text.Draw(dst, g.getElapsedTime(), int(innerX+leftW-16), int(heroY+25))
+	g.text.Draw(dst, strconv.Itoa(g.moves), int(innerX+leftW-16), int(heroY+49))
+
+	// Left column: Score breakdown panel
+	panelY := heroY + heroH + 10
+	const panelH float32 = 190
+	common.DrawGradientRoundedPanel(dst, innerX, panelY, leftW, panelH, 14, hudWellTop, compBreakdownBot, 1.5, hudGoldBorder, false)
+
+	rowLeft := int(innerX + 16)
+	rowRight := int(innerX + leftW - 16)
+	g.text.SetAlign(etxt.Left)
+	g.text.SetColor(hudWellLabelColor)
+	g.text.SetSize(11)
+	g.text.Draw(dst, "SCORE BREAKDOWN", rowLeft, int(panelY+18))
+	vector.FillRect(dst, innerX+14, panelY+28, leftW-28, 1, compDividerColor, false)
+
+	y := int(panelY + 46)
+	drawBonusRow(g.text, dst, rowLeft, rowRight, y, fmt.Sprintf("Base Score (%d × 50)", g.puzzle.PieceCount), common.FormatIntWithCommas(s.baseScore), hudWellValueColor)
+	y += 22
+	drawBonusRow(g.text, dst, rowLeft, rowRight, y, "Combo Bonus", "+"+common.FormatIntWithCommas(s.comboBonus), compBonusEarned)
+	y += 22
+	drawBonusRow(g.text, dst, rowLeft, rowRight, y, fmt.Sprintf("Completion Bonus (%d × 25)", g.puzzle.PieceCount), "+"+common.FormatIntWithCommas(s.completionBonus), compBonusEarned)
+	y += 22
+	drawBonusRow(g.text, dst, rowLeft, rowRight, y, fmt.Sprintf("Efficiency Bonus (%d%%)", s.efficiencyPct), "+"+common.FormatIntWithCommas(s.efficiencyBonus), compBonusEarned)
+
+	vector.FillRect(dst, innerX+14, float32(y+11), leftW-28, 1, compDividerColor, false)
+	y += 24
+	if s.noGhost {
+		drawBonusRow(g.text, dst, rowLeft, rowRight, y, "No Ghost Bonus", "+5%", compBonusEarned)
+	} else {
+		drawBonusRow(g.text, dst, rowLeft, rowRight, y, "No Ghost Bonus (used)", "+0%", compBonusMuted)
+	}
+	y += 22
+	if s.noHints {
+		drawBonusRow(g.text, dst, rowLeft, rowRight, y, "No Hints Bonus", "+10%", compBonusEarned)
+	} else {
+		drawBonusRow(g.text, dst, rowLeft, rowRight, y, "No Hints Bonus (used)", "+0%", compBonusMuted)
+	}
+
+	if s.multiplierBonus > 0 {
+		g.text.SetAlign(etxt.Center)
+		g.text.SetSize(12)
+		g.text.SetColor(hudGoldTop)
+		g.text.Draw(dst, fmt.Sprintf("Total Multiplier: ×%.2f (+%s)", s.multiplier, common.FormatIntWithCommas(s.multiplierBonus)), int(innerX+leftW/2), int(panelY+panelH-12))
+	}
+
+	// Right column: Up Next preview card (or Collection Complete)
+	const rightH float32 = 272
+	common.DrawGradientRoundedPanel(dst, rightX, heroY, rightW, rightH, 16, hudWellTop, compBreakdownBot, 1.5, hudGoldBorder, false)
+	g.drawNextPuzzleCard(dst, rightX, heroY, rightW, rightH)
+
+	g.compCardCache = dst
+}
+
 func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	// Dim backdrop
 	dim := compDimColor
@@ -204,30 +340,13 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 	slideOffset := g.completionSlideOffset()
 	cardY := compCardY + slideOffset
 
-	// Main gold card
-	common.DrawGradientRoundedPanel(screen, compCardX, cardY, compCardW, compCardH, 22, hudGoldTop, hudGoldBottom, 2.5, hudGoldBorder, true)
-
-	// Side rivets
-	var rivet vector.Path
-	for _, rx := range [2]float32{compCardX + 20, compCardX + compCardW - 20} {
-		rivet.Reset()
-		rivet.Arc(rx, cardY+26, 5, 0, 2*math.Pi, vector.Clockwise)
-		common.FillPathWithColor(screen, &rivet, 0, 0, hudGoldFill, true)
-		common.StrokePathWithColor(screen, &rivet, 0, 0, 2, hudGoldBorder, true)
-	}
+	g.ensureCompCardCache()
+	var cardOp ebiten.DrawImageOptions
+	cardOp.GeoM.Translate(float64(compCardX-4), float64(cardY-4))
+	screen.DrawImage(g.compCardCache, &cardOp)
 
 	// 3-star arch on top
 	centerX := compCardX + compCardW/2
-	s1Fill, s2Fill, s3Fill := hudWellFill, hudWellFill, hudWellFill
-	if g.scoreSummary.stars >= 1 {
-		s1Fill = hudGoldLit
-	}
-	if g.scoreSummary.stars >= 2 {
-		s2Fill = hudGoldLit
-	}
-	if g.scoreSummary.stars >= 3 {
-		s3Fill = hudGoldLit
-	}
 	s1Scale := float32(1.0)
 	if g.compAnim.starTweens[0].Active() {
 		s1Scale = float32(max(0, g.compAnim.starTweens[0].Value()))
@@ -241,107 +360,26 @@ func (g *GameScene) drawCompletionBanner(screen *ebiten.Image) {
 		s3Scale = float32(max(0, g.compAnim.starTweens[2].Value()))
 	}
 	if s1Scale > 0.02 {
-		common.DrawStar(screen, centerX-54, cardY+2, 22*s1Scale, 10*s1Scale, s1Fill, 2.5, hudGoldBorder)
+		g.drawBannerStar(screen, centerX-54, cardY+2, s1Scale*(22.0/30.0), g.scoreSummary.stars >= 1)
 	}
 	if s3Scale > 0.02 {
-		common.DrawStar(screen, centerX+54, cardY+2, 22*s3Scale, 10*s3Scale, s3Fill, 2.5, hudGoldBorder)
+		g.drawBannerStar(screen, centerX+54, cardY+2, s3Scale*(22.0/30.0), g.scoreSummary.stars >= 3)
 	}
 	if s2Scale > 0.02 {
-		common.DrawStar(screen, centerX, cardY-10, 30*s2Scale, 13.5*s2Scale, s2Fill, 3, hudGoldBorder)
+		g.drawBannerStar(screen, centerX, cardY-10, s2Scale, g.scoreSummary.stars >= 2)
 	}
 
-	// Title & subtitle
-	g.text.SetAlign(etxt.Center)
-	g.text.SetColor(hudWellFill)
-	g.text.SetSize(26)
-	g.text.Draw(screen, "Puzzle Completed!", int(centerX), int(cardY+54))
-
-	g.text.SetColor(compSubtitleColor)
-	g.text.SetSize(13)
-	g.text.Draw(screen, fmt.Sprintf("%s  •  %d Pieces", g.pictureName, g.puzzle.PieceCount), int(centerX), int(cardY+76))
-
-	innerX := compCardX + compCardPad
-	innerW := compCardW - 2*compCardPad
-	const colGap float32 = 14
-	const leftW float32 = 368
-	rightW := innerW - leftW - colGap
-	rightX := innerX + leftW + colGap
-	s := g.scoreSummary
-
-	shownFinalScore := s.finalScore
+	// Dynamic final score count-up
+	shownFinalScore := g.scoreSummary.finalScore
 	if g.compAnim.scoreTween.Active() {
 		shownFinalScore = int32(math.Round(g.compAnim.scoreTween.Value()))
 	}
-
-	// Left column: Final Score + Time/Moves hero well
+	innerX := compCardX + compCardPad
 	heroY := cardY + 90
-	const heroH float32 = 72
-	common.DrawGradientRoundedPanel(screen, innerX, heroY, leftW, heroH, 16, hudWellTop, hudWellBottom, 2, hudGoldBorder, false)
 	g.text.SetAlign(etxt.Left)
-	g.text.SetColor(hudWellLabelColor)
-	g.text.SetSize(11)
-	g.text.Draw(screen, "FINAL SCORE", int(innerX+16), int(heroY+20))
 	g.text.SetColor(hudGoldLit)
 	g.text.SetSize(32)
 	g.text.Draw(screen, common.FormatIntWithCommas(shownFinalScore), int(innerX+16), int(heroY+48))
-
-	g.text.SetAlign(etxt.Right)
-	g.text.SetSize(12)
-	g.text.SetColor(hudWellLabelColor)
-	g.text.Draw(screen, "TIME   ", int(innerX+leftW-70), int(heroY+25))
-	g.text.Draw(screen, "MOVES   ", int(innerX+leftW-70), int(heroY+49))
-	g.text.SetSize(15)
-	g.text.SetColor(hudWellValueColor)
-	g.text.Draw(screen, g.getElapsedTime(), int(innerX+leftW-16), int(heroY+25))
-	g.text.Draw(screen, strconv.Itoa(g.moves), int(innerX+leftW-16), int(heroY+49))
-
-	// Left column: Score breakdown panel
-	panelY := heroY + heroH + 10
-	const panelH float32 = 190
-	common.DrawGradientRoundedPanel(screen, innerX, panelY, leftW, panelH, 14, hudWellTop, compBreakdownBot, 1.5, hudGoldBorder, false)
-
-	rowLeft := int(innerX + 16)
-	rowRight := int(innerX + leftW - 16)
-	g.text.SetAlign(etxt.Left)
-	g.text.SetColor(hudWellLabelColor)
-	g.text.SetSize(11)
-	g.text.Draw(screen, "SCORE BREAKDOWN", rowLeft, int(panelY+18))
-	vector.FillRect(screen, innerX+14, panelY+28, leftW-28, 1, compDividerColor, false)
-
-	y := int(panelY + 46)
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Base Score (%d × 50)", g.puzzle.PieceCount), common.FormatIntWithCommas(s.baseScore), hudWellValueColor)
-	y += 22
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, "Combo Bonus", "+"+common.FormatIntWithCommas(s.comboBonus), compBonusEarned)
-	y += 22
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Completion Bonus (%d × 25)", g.puzzle.PieceCount), "+"+common.FormatIntWithCommas(s.completionBonus), compBonusEarned)
-	y += 22
-	drawBonusRow(g.text, screen, rowLeft, rowRight, y, fmt.Sprintf("Efficiency Bonus (%d%%)", s.efficiencyPct), "+"+common.FormatIntWithCommas(s.efficiencyBonus), compBonusEarned)
-
-	vector.FillRect(screen, innerX+14, float32(y+11), leftW-28, 1, compDividerColor, false)
-	y += 24
-	if s.noGhost {
-		drawBonusRow(g.text, screen, rowLeft, rowRight, y, "No Ghost Bonus", "+5%", compBonusEarned)
-	} else {
-		drawBonusRow(g.text, screen, rowLeft, rowRight, y, "No Ghost Bonus (used)", "+0%", compBonusMuted)
-	}
-	y += 22
-	if s.noHints {
-		drawBonusRow(g.text, screen, rowLeft, rowRight, y, "No Hints Bonus", "+10%", compBonusEarned)
-	} else {
-		drawBonusRow(g.text, screen, rowLeft, rowRight, y, "No Hints Bonus (used)", "+0%", compBonusMuted)
-	}
-
-	if s.multiplierBonus > 0 {
-		g.text.SetAlign(etxt.Center)
-		g.text.SetSize(12)
-		g.text.SetColor(hudGoldTop)
-		g.text.Draw(screen, fmt.Sprintf("Total Multiplier: ×%.2f (+%s)", s.multiplier, common.FormatIntWithCommas(s.multiplierBonus)), int(innerX+leftW/2), int(panelY+panelH-12))
-	}
-
-	// Right column: Up Next preview card (or Collection Complete)
-	const rightH float32 = 272
-	common.DrawGradientRoundedPanel(screen, rightX, heroY, rightW, rightH, 16, hudWellTop, compBreakdownBot, 1.5, hudGoldBorder, false)
-	g.drawNextPuzzleCard(screen, rightX, heroY, rightW, rightH)
 
 	// Action buttons
 	for _, btn := range g.completionButtons {

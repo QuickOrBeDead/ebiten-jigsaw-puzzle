@@ -14,6 +14,15 @@ import (
 
 // StepAutoPlay simulates dragging and snapping neighboring pieces for deterministic perf testing.
 func (g *GameScene) StepAutoPlay(tick int) {
+	g.stepAutoPlay(tick, 90, 45)
+}
+
+// StepAutoPlayFast snaps pieces at a steady cadence (~2.3 snaps/sec) so perf tests sample ~25s of snapping before completion.
+func (g *GameScene) StepAutoPlayFast(tick int) {
+	g.stepAutoPlay(tick, 26, 13)
+}
+
+func (g *GameScene) stepAutoPlay(tick, period, dropPhase int) {
 	if g.isPuzzleCompleted || g.puzzle == nil {
 		return
 	}
@@ -22,7 +31,7 @@ func (g *GameScene) StepAutoPlay(tick int) {
 		g.autoPlayPinned = true
 		g.boardRedraw = true
 	}
-	phase := tick % 90
+	phase := tick % period
 	now := time.Now()
 	switch {
 	case phase == 0:
@@ -40,15 +49,15 @@ func (g *GameScene) StepAutoPlay(tick int) {
 			g.autoPlayActive = false
 		}
 		g.power.Update(now, sx, sy, true)
-	case phase > 0 && phase < 45 && g.autoPlayActive:
-		t := float64(phase) / 44.0
+	case phase > 0 && phase < dropPhase && g.autoPlayActive:
+		t := float64(phase) / float64(dropPhase-1)
 		mx := g.autoPlayStartX + int(float64(g.autoPlayTargetX-g.autoPlayStartX)*t)
 		my := g.autoPlayStartY + int(float64(g.autoPlayTargetY-g.autoPlayStartY)*t)
 		if g.puzzle.MoveDraggedPiece(mx, my) {
 			g.boardRedraw = true
 		}
 		g.power.Update(now, mx, my, true)
-	case phase == 45 && g.autoPlayActive:
+	case phase == dropPhase && g.autoPlayActive:
 		g.autoPlayActive = false
 		if g.handlePieceDrop(g.autoPlayTargetX, g.autoPlayTargetY) {
 			g.boardRedraw = true

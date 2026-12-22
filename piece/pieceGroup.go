@@ -26,6 +26,7 @@ type PieceGroup struct {
 	groupImage                 *ebiten.Image
 	groupImageCacheValid       bool
 	groupDrawOpts              ebiten.DrawImageOptions
+	shadowDrawOpts             ebiten.DrawImageOptions
 	boundsX, boundsY           int
 	boundsW, boundsH           int
 	pieceBoundsW, pieceBoundsH int
@@ -54,8 +55,6 @@ func NewPieceGroup(id GroupId, p *Piece) *PieceGroup {
 	}
 	pg.path.AddPath(p.Geo.Path, &vector.AddPathOptions{})
 	pg.UpdateBounds()
-	pg.cacheShadow()
-	pg.shadowImageCacheValid = true
 	return pg
 }
 
@@ -238,8 +237,8 @@ func (g *PieceGroup) StartDropTween() {
 func (g *PieceGroup) StartSnapTween(dx, dy int) {
 	g.offsetXTween.Start(float64(-dx), 0, 0.14, common.EaseOutCubic)
 	g.offsetYTween.Start(float64(-dy), 0, 0.14, common.EaseOutCubic)
-	g.scaleTween.Start(1.045, 1.0, 0.18, common.EaseOutBack)
-	g.flashTween.Start(1.0, 0.0, 0.32, common.EaseOutCubic)
+	g.scaleTween.Start(1.045, 1.0, 0.16, common.EaseOutBack)
+	g.flashTween.Start(1.0, 0.0, 0.18, common.EaseOutCubic)
 }
 
 func (g *PieceGroup) HasActiveTweens() bool {
@@ -380,15 +379,15 @@ func (g *PieceGroup) DrawShadow(screen *ebiten.Image) {
 		lift = (scale - 1.0) * 80.0
 	}
 
-	var opt ebiten.DrawImageOptions
+	g.shadowDrawOpts.GeoM.Reset()
 	if scale != 1.0 || ox != 0 || oy != 0 {
-		opt.GeoM.Translate(float64(g.x+g.boundsX)+ox-cx, float64(g.y+g.boundsY)+oy+lift-cy)
-		opt.GeoM.Scale(scale, scale)
-		opt.GeoM.Translate(cx, cy)
+		g.shadowDrawOpts.GeoM.Translate(float64(g.x+g.boundsX)+ox-cx, float64(g.y+g.boundsY)+oy+lift-cy)
+		g.shadowDrawOpts.GeoM.Scale(scale, scale)
+		g.shadowDrawOpts.GeoM.Translate(cx, cy)
 	} else {
-		opt.GeoM.Translate(float64(g.x+g.boundsX), float64(g.y+g.boundsY))
+		g.shadowDrawOpts.GeoM.Translate(float64(g.x+g.boundsX), float64(g.y+g.boundsY))
 	}
-	screen.DrawImage(g.shadowImage, &opt)
+	screen.DrawImage(g.shadowImage, &g.shadowDrawOpts)
 }
 
 func (g *PieceGroup) CheckPieceMerge(pieceMap map[PieceId]*Piece) (GroupId, int, int) {
