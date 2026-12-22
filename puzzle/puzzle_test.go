@@ -116,3 +116,20 @@ func TestFindSnapMoveSnapsAndMerges(t *testing.T) {
 		t.Fatalf("expected pieces to snap into 1 solved group, got GroupCount=%d", puz.GroupCount())
 	}
 }
+
+func TestPinFirstPieceTopLeft(t *testing.T) {
+	p1 := newTestPiece(1, 1, 900, 600, [4]piece.PieceId{0, 2, 0, 0})
+	p2 := newTestPiece(2, 2, 200, 200, [4]piece.PieceId{0, 0, 0, 1})
+	g1 := piece.NewPieceGroup(1, p1)
+	g2 := piece.NewPieceGroup(2, p2)
+	// Put g2 first to verify PinFirstPieceTopLeft moves g1 to index 0.
+	puz := NewPuzzle([]*piece.Piece{p1, p2}, []*piece.PieceGroup{g2, g1}, 1, 2)
+
+	puz.PinFirstPieceTopLeft()
+	if p1.Pos.X != 80 || p1.Pos.Y != common.HeaderHeight+30 {
+		t.Fatalf("expected p1 pinned to (80, %d), got %v", common.HeaderHeight+30, p1.Pos)
+	}
+	if puz.groupSlice[0].Id != g1.Id {
+		t.Fatalf("expected g1 at groupSlice[0], got %d", puz.groupSlice[0].Id)
+	}
+}

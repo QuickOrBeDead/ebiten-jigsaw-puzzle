@@ -1,6 +1,7 @@
 package piece
 
 import (
+	"image"
 	"image/color"
 	"math"
 
@@ -108,6 +109,23 @@ func (g *PieceGroup) cacheShadow() {
 	}
 
 	g.shadowImage = ebiten.NewImage(g.boundsW+shadowPadding*2, g.boundsH+shadowPadding*2)
+	if len(g.Pieces) > 1 {
+		if !g.groupImageCacheValid {
+			g.cacheGroupImage()
+		}
+		if g.groupImage != nil {
+			var op ebiten.DrawImageOptions
+			for i := 1; i <= 2; i++ {
+				alpha := float32(85/i) / 255.0
+				op.GeoM.Reset()
+				op.GeoM.Translate(float64(shadowPadding+i), float64(shadowPadding+i))
+				op.ColorScale.Reset()
+				op.ColorScale.Scale(0, 0, 0, alpha)
+				g.shadowImage.DrawImage(g.groupImage, &op)
+			}
+			return
+		}
+	}
 	common.DrawShadowForPath(g.shadowImage, float64(-g.boundsX+shadowPadding), float64(-g.boundsY+shadowPadding), g.path)
 }
 
@@ -250,6 +268,28 @@ func (g *PieceGroup) visualTransform() (ox, oy, scale float64) {
 	return ox, oy, scale
 }
 
+// ActiveBounds returns a conservative screen-space rectangle covering this group,
+// its shadow, and any active pickup/snap tween offsets.
+func (g *PieceGroup) ActiveBounds() image.Rectangle {
+	ox, oy, _ := g.visualTransform()
+	const pad = 28
+	minX := g.x + g.boundsX - pad
+	minY := g.y + g.boundsY - pad
+	maxX := g.x + g.boundsX + g.boundsW + pad
+	maxY := g.y + g.boundsY + g.boundsH + pad
+	if ox < 0 {
+		minX += int(math.Floor(ox))
+	} else if ox > 0 {
+		maxX += int(math.Ceil(ox))
+	}
+	if oy < 0 {
+		minY += int(math.Floor(oy))
+	} else if oy > 0 {
+		maxY += int(math.Ceil(oy))
+	}
+	return image.Rect(minX, minY, maxX, maxY)
+}
+
 func (g *PieceGroup) cacheGroupImage() {
 	if g.groupImage != nil {
 		g.groupImage.Deallocate()
@@ -321,7 +361,7 @@ func (g *PieceGroup) Draw(screen *ebiten.Image) {
 			}
 			fx := float32(float64(g.x+g.boundsX)+ox) - 2
 			fy := float32(float64(g.y+g.boundsY)+oy) - 2
-			common.DrawRoundedPanel(screen, fx, fy, float32(g.boundsW)+4, float32(g.boundsH)+4, 8, color.RGBA{}, 2.5, glow, true)
+			vector.StrokeRect(screen, fx, fy, float32(g.boundsW)+4, float32(g.boundsH)+4, 2.5, glow, false)
 		}
 	}
 }

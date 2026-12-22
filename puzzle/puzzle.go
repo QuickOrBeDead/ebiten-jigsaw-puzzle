@@ -1,6 +1,7 @@
 package puzzle
 
 import (
+	"image"
 	"math"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
@@ -18,6 +19,7 @@ type Puzzle struct {
 	activeGroup        piece.GroupId
 	cachedImage        *ebiten.Image
 	cacheValid         bool
+	cacheDirtyRect     image.Rectangle
 	totalSlotsCount    int
 	completePercentage int
 }
@@ -55,7 +57,7 @@ func (puz *Puzzle) SetPieceBeingDragged(mx, my int) bool {
 			copy(puz.groupSlice[i:], puz.groupSlice[i+1:])
 
 			puz.groupSlice[len(puz.groupSlice)-1] = g
-			puz.cacheValid = false
+			puz.invalidateCacheRect(g.ActiveBounds())
 			return true
 		}
 	}
@@ -113,7 +115,7 @@ func (puz *Puzzle) HandleDraggedPieceSnapping(mx, my int) {
 		anchor.UpdateConnectedSlotsCount()
 		puz.updatePercentage()
 		anchor.StartSnapTween(snapDX, snapDY)
-		puz.cacheValid = false
+		puz.invalidateCacheRect(anchor.ActiveBounds())
 	}
 }
 
@@ -132,6 +134,7 @@ func (puz *Puzzle) DropPuzzlePieces() bool {
 	if puz.activeGroup > 0 {
 		if ag, ok := puz.groupsMap[puz.activeGroup]; ok {
 			ag.StartDropTween()
+			puz.invalidateCacheRect(ag.ActiveBounds())
 		}
 		puz.activeGroup = 0
 		puz.cacheValid = false
@@ -152,7 +155,7 @@ func (puz *Puzzle) UpdateTweens(dt float64) bool {
 		if still {
 			anyActive = true
 		} else if g.Id != puz.activeGroup {
-			puz.cacheValid = false
+			puz.invalidateCacheRect(g.ActiveBounds())
 		}
 	}
 	return anyActive
@@ -204,6 +207,38 @@ func (puz *Puzzle) FindHintPair() (*piece.Piece, *piece.Piece, bool) {
 		return nil, nil, false
 	}
 	return bestA, bestB, true
+}
+
+// PinFirstPieceTopLeft moves the top-left piece (ID 1) to the top-left of the
+// board mat and places its group first in groupSlice so automated snapping
+// grows the solved group cleanly from the top-left.
+func (puz *Puzzle) PinFirstPieceTopLeft() {
+	p, ok := puz.pieceMap[1]
+	if !ok {
+		return
+	}
+	g, ok := puz.groupsMap[p.GroupId]
+	if !ok {
+		return
+	}
+	targetX := 80
+	targetY := common.HeaderHeight + 30
+	dx := targetX - p.Pos.X
+	dy := targetY - p.Pos.Y
+	if dx != 0 || dy != 0 {
+		g.BeginDrag(0, 0)
+		g.ChangePosition(dx, dy)
+	}
+	for i, grp := range puz.groupSlice {
+		if grp.Id == g.Id {
+			if i > 0 {
+				copy(puz.groupSlice[1:i+1], puz.groupSlice[:i])
+				puz.groupSlice[0] = g
+			}
+			break
+		}
+	}
+	puz.cacheValid = false
 }
 
 // FindSnapMove selects two neighboring pieces in different groups, brings the
@@ -269,7 +304,66 @@ func (p *Puzzle) GetCompletePercentage() int {
 	return p.completePercentage
 }
 
-func (puz *Puzzle) Draw(screen *ebiten.Image) {
+func (puz *Puzzle) invalidateCacheRect(r image.Rectangle) {
+	puz.cacheValid = false
+	puz.cacheDirtyRect = puz.cacheDirtyRect.Union(r)
+}
+
+func (puz *Puzzle) IsCacheValid() bool {
+	return puz.cacheValid
+}
+
+func (puz *Puzzle) CachedImage() *ebiten.Image {
+	return puz.cachedImage
+}
+
+// UpdateStaticCache refreshes puz.cachedImage if invalid and returns the screen-space
+// rectangle affected by the cache change.
+func (puz *Puzzle) UpdateStaticCache() image.Rectangle {
+	if puz.cachedImage == nil {
+		puz.cachedImage = ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
+	}
+	if !puz.cacheValid {
+		puz.cachedImage.Clear()
+		for _, g := range puz.groupSlice {
+			if (puz.activeGroup == 0 || g.Id != puz.activeGroup) && !g.HasActiveTweens() {
+				g.Draw(puz.cachedImage)
+			}
+		}
+		puz.cacheValid = true
+	}
+	dirty := puz.cacheDirtyRect
+	puz.cacheDirtyRect = image.Rectangle{}
+	return dirty
+}
+
+// HasActiveDraw returns true if a group is currently dragged or animating.
+func (puz *Puzzle) HasActiveDraw() bool {
+	if puz.activeGroup > 0 {
+		return true
+	}
+	for _, g := range puz.groupSlice {
+		if g.HasActiveTweens() {
+			return true
+		}
+	}
+	return false
+}
+
+// ActiveDrawBounds returns the union of screen-space bounds for the dragged group
+// and any tweening groups.
+func (puz *Puzzle) ActiveDrawBounds() image.Rectangle {
+	var rect image.Rectangle
+	for _, g := range puz.groupSlice {
+		if g.Id == puz.activeGroup || g.HasActiveTweens() {
+			rect = rect.Union(g.ActiveBounds())
+		}
+	}
+	return rect
+}
+
+// DrawStatic updates and draws the cached stationary puzzle groups.
+func (puz *Puzzle) DrawStatic(screen *ebiten.Image) {
 	if puz.cachedImage == nil {
 		puz.cachedImage = ebiten.NewImage(common.ScreenWidth, common.ScreenHeight)
 	}
@@ -285,7 +379,10 @@ func (puz *Puzzle) Draw(screen *ebiten.Image) {
 	}
 
 	screen.DrawImage(puz.cachedImage, nil)
+}
 
+// DrawActive draws only the currently dragged group and any tweening groups.
+func (puz *Puzzle) DrawActive(screen *ebiten.Image) {
 	for _, g := range puz.groupSlice {
 		if g.HasActiveTweens() && g.Id != puz.activeGroup {
 			g.Draw(screen)
@@ -298,6 +395,11 @@ func (puz *Puzzle) Draw(screen *ebiten.Image) {
 			ag.Draw(screen)
 		}
 	}
+}
+
+func (puz *Puzzle) Draw(screen *ebiten.Image) {
+	puz.DrawStatic(screen)
+	puz.DrawActive(screen)
 }
 
 func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, translateY int) {

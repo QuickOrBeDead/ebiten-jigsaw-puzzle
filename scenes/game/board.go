@@ -16,6 +16,11 @@ func (g *GameScene) StepAutoPlay(tick int) {
 	if g.isPuzzleCompleted || g.puzzle == nil {
 		return
 	}
+	if !g.autoPlayPinned {
+		g.puzzle.PinFirstPieceTopLeft()
+		g.autoPlayPinned = true
+		g.boardRedraw = true
+	}
 	phase := tick % 90
 	now := time.Now()
 	switch {
@@ -27,9 +32,11 @@ func (g *GameScene) StepAutoPlay(tick int) {
 		}
 		g.autoPlayStartX, g.autoPlayStartY = sx, sy
 		g.autoPlayTargetX, g.autoPlayTargetY = tx, ty
-		g.autoPlayActive = g.puzzle.SetPieceBeingDragged(sx, sy)
-		if g.autoPlayActive {
-			g.frame.MarkDirty()
+		if g.puzzle.SetPieceBeingDragged(sx, sy) {
+			g.autoPlayActive = true
+			g.boardRedraw = true
+		} else {
+			g.autoPlayActive = false
 		}
 		g.power.Update(now, sx, sy, true)
 	case phase > 0 && phase < 45 && g.autoPlayActive:
@@ -37,13 +44,13 @@ func (g *GameScene) StepAutoPlay(tick int) {
 		mx := g.autoPlayStartX + int(float64(g.autoPlayTargetX-g.autoPlayStartX)*t)
 		my := g.autoPlayStartY + int(float64(g.autoPlayTargetY-g.autoPlayStartY)*t)
 		if g.puzzle.MoveDraggedPiece(mx, my) {
-			g.frame.MarkDirty()
+			g.boardRedraw = true
 		}
 		g.power.Update(now, mx, my, true)
 	case phase == 45 && g.autoPlayActive:
 		g.autoPlayActive = false
 		if g.handlePieceDrop(g.autoPlayTargetX, g.autoPlayTargetY) {
-			g.frame.MarkDirty()
+			g.boardRedraw = true
 		}
 		g.power.Update(now, g.autoPlayTargetX, g.autoPlayTargetY, true)
 	}
@@ -58,14 +65,14 @@ func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
 	if !uiActive && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		if g.puzzle.SetPieceBeingDragged(mx, my) {
 			hasInput = true
-			g.frame.MarkDirty()
+			g.boardRedraw = true
 		}
 	}
 
 	if !g.autoPlayActive && !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 		if g.handlePieceDrop(mx, my) {
 			hasInput = true
-			g.frame.MarkDirty()
+			g.boardRedraw = true
 		}
 	}
 
@@ -73,7 +80,7 @@ func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
 	if ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) && (mx != lx || my != ly) {
 		if g.puzzle.MoveDraggedPiece(mx, my) {
 			hasInput = true
-			g.frame.MarkDirty()
+			g.boardRedraw = true
 		}
 	}
 
@@ -126,7 +133,7 @@ func (g *GameScene) drawBoard(dst *ebiten.Image) {
 	}
 
 	if g.puzzle != nil {
-		g.puzzle.Draw(dst)
+		g.puzzle.DrawStatic(dst)
 	}
 }
 

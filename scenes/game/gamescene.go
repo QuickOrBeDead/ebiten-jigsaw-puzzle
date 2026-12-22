@@ -1,6 +1,7 @@
 package game
 
 import (
+	"image"
 	"math"
 	"time"
 
@@ -60,7 +61,10 @@ type GameScene struct {
 	autoPlayStartY  int
 	autoPlayTargetX int
 	autoPlayTargetY int
-	autoPlayActive  bool
+	autoPlayActive     bool
+	autoPlayPinned     bool
+	boardRedraw        bool
+	prevBoardDirtyRect image.Rectangle
 
 	text *common.TextRenderer
 }
@@ -171,8 +175,8 @@ func (g *GameScene) Init() {
 	g.disposePuzzleResources()
 
 	margin := 10.
-	image := g.gameImage.GetImage()
-	if image == nil {
+	img := g.gameImage.GetImage()
+	if img == nil {
 		return
 	}
 	if name := g.gameImage.GetName(); name != g.pictureName {
@@ -180,11 +184,11 @@ func (g *GameScene) Init() {
 		if g.boardBg != nil {
 			g.boardBg.Deallocate()
 		}
-		g.boardBg = createBackground(image, g.text, g.pictureName)
+		g.boardBg = createBackground(img, g.text, g.pictureName)
 	}
 
 	previewImage := common.NewPreviewImage(
-		image,
+		img,
 		18,
 		0,
 		0.5,
@@ -193,7 +197,7 @@ func (g *GameScene) Init() {
 
 	previewImage.Y = float64(common.ScreenHeight) - float64(previewImage.ScaledH) - 78 - margin
 
-	pp := puzzle.NewPuzzlePicture(image)
+	pp := puzzle.NewPuzzlePicture(img)
 	g.puzzleImage = pp.Image
 	g.previewImage = previewImage
 	g.puzzle = pp.CreatePuzzle(g.gameImage.GetPieceCount())
@@ -217,6 +221,8 @@ func (g *GameScene) Init() {
 	g.hintPair = [2]*piece.Piece{}
 	g.hintUntil = time.Time{}
 	g.flyingStars = nil
+	g.prevBoardDirtyRect = image.Rectangle{}
+	g.boardRedraw = false
 	g.onProgress.Emit(0)
 
 	g.resetCombo()
@@ -252,6 +258,8 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 		}
 		if g.puzzle != nil && g.puzzle.UpdateTweens(dt) {
 			hasInput = true
+			g.boardRedraw = true
+		} else if g.puzzle != nil && !g.puzzle.IsCacheValid() {
 			g.frame.MarkDirty()
 		}
 		g.power.Update(now, mx, my, hasInput)
@@ -267,7 +275,9 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 	}
 	if g.puzzle != nil && g.puzzle.UpdateTweens(dt) {
 		hasInput = true
-		g.frame.MarkDirty()
+		g.boardRedraw = true
+	} else if g.puzzle != nil && !g.puzzle.IsCacheValid() {
+		g.boardRedraw = true
 	}
 	if g.ghostTween.Update(dt) {
 		g.ghostAlpha = g.ghostTween.Value()
@@ -279,7 +289,7 @@ func (g *GameScene) Update(context *common.SceneContext) error {
 	}
 	if g.updateFlyingStars(dt) {
 		hasInput = true
-		g.frame.MarkDirty()
+		g.boardRedraw = true
 	}
 	if g.updateHint(now) {
 		hasInput = true
@@ -331,17 +341,79 @@ func (g *GameScene) MarkDirty() {
 func (g *GameScene) Draw(screen *ebiten.Image, context *common.SceneContext) {
 	if g.frame.IsDirty() {
 		g.frame.Draw(screen, g.renderFrame)
-		g.drawHintOverlay(screen)
+		g.drawBoard(screen)
+		g.prevBoardDirtyRect = g.drawActiveOverlays(screen)
+		g.boardRedraw = false
 		return
 	}
 
-	hintActive := !g.hintUntil.IsZero() && time.Now().Before(g.hintUntil)
-	if g.stage.PaintPatch(g.frame.Image(), g.boardBg) || hintActive {
-		screen.DrawImage(g.frame.Image(), nil)
-		if hintActive {
-			g.drawHintOverlay(screen)
+	g.stage.PaintPatchTo(g.frame.Image(), g.boardBg, screen)
+	restoreRect := g.prevBoardDirtyRect
+	if g.puzzle != nil && !g.puzzle.IsCacheValid() {
+		dirty := g.puzzle.UpdateStaticCache()
+		if dirty.Empty() {
+			screen.DrawImage(g.frame.Image(), nil)
+			g.drawBoard(screen)
+			g.prevBoardDirtyRect = g.drawActiveOverlays(screen)
+			g.boardRedraw = false
+			return
 		}
+		restoreRect = restoreRect.Union(dirty)
+		g.boardRedraw = true
 	}
+
+	hintActive := !g.hintUntil.IsZero() && time.Now().Before(g.hintUntil)
+	hasActive := g.puzzle != nil && g.puzzle.HasActiveDraw()
+	if g.boardRedraw || hasActive || hintActive || len(g.flyingStars) > 0 || !restoreRect.Empty() {
+		if !restoreRect.Empty() {
+			var op ebiten.DrawImageOptions
+			if sub := common.SubImageClamped(g.frame.Image(), restoreRect); sub != nil {
+				op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+				screen.DrawImage(sub, &op)
+			}
+			if g.ghostAlpha > 0.005 && g.puzzleImage != nil {
+				g.drawGhostPatch(screen, restoreRect)
+			}
+			if g.puzzle != nil && g.puzzle.CachedImage() != nil {
+				if sub := common.SubImageClamped(g.puzzle.CachedImage(), restoreRect); sub != nil {
+					op.GeoM.Reset()
+					op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+					screen.DrawImage(sub, &op)
+				}
+			}
+		}
+		g.prevBoardDirtyRect = g.drawActiveOverlays(screen)
+		g.boardRedraw = false
+	}
+}
+
+func (g *GameScene) drawGhostPatch(screen *ebiten.Image, rect image.Rectangle) {
+	gx := (common.ScreenWidth - g.puzzleImage.Bounds().Dx()) / 2
+	gy := (common.ScreenHeight - g.puzzleImage.Bounds().Dy()) / 2
+	localRect := rect.Sub(image.Pt(gx, gy))
+	if sub := common.SubImageClamped(g.puzzleImage, localRect); sub != nil {
+		var op ebiten.DrawImageOptions
+		op.ColorScale.Scale(1, 1, 1, float32(g.ghostAlpha))
+		op.GeoM.Translate(float64(gx+sub.Bounds().Min.X), float64(gy+sub.Bounds().Min.Y))
+		screen.DrawImage(sub, &op)
+	}
+}
+
+func (g *GameScene) drawActiveOverlays(screen *ebiten.Image) image.Rectangle {
+	var dirty image.Rectangle
+	if g.puzzle != nil {
+		g.puzzle.DrawActive(screen)
+		dirty = g.puzzle.ActiveDrawBounds()
+	}
+	if len(g.flyingStars) > 0 {
+		g.drawFlyingStars(screen)
+		dirty = image.Rect(0, 0, common.ScreenWidth, common.ScreenHeight)
+	}
+	if !g.hintUntil.IsZero() && time.Now().Before(g.hintUntil) {
+		g.drawHintOverlay(screen)
+		dirty = image.Rect(0, 0, common.ScreenWidth, common.ScreenHeight)
+	}
+	return dirty
 }
 
 func (g *GameScene) updateProgress(now time.Time) {
@@ -372,10 +444,8 @@ func (g *GameScene) updateProgress(now time.Time) {
 
 func (g *GameScene) renderFrame(dst *ebiten.Image) {
 	dst.DrawImage(g.boardBg, nil)
-	g.drawBoard(dst)
 	g.drawFooter(dst)
 	g.stage.DrawAll(dst)
-	g.drawFlyingStars(dst)
 	if g.isPuzzleCompleted {
 		g.drawCompletionBanner(dst)
 	}

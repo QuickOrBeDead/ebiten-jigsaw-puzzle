@@ -55,6 +55,25 @@ func PaintWidgetPatch(dst, bg *ebiten.Image, w Widget) bool {
 	return true
 }
 
+// PaintPatchTo restores background pixels under each dirty widget onto frameImg,
+// redraws the widget onto frameImg, and copies only those dirty widget regions to screen.
+// Returns true if at least one widget was repainted.
+func (s *Stage) PaintPatchTo(frameImg, bg, screen *ebiten.Image) bool {
+	painted := false
+	for _, w := range s.widgets {
+		if !PaintWidgetPatch(frameImg, bg, w) {
+			continue
+		}
+		if sub := SubImageClamped(frameImg, w.Bounds()); sub != nil {
+			var op ebiten.DrawImageOptions
+			op.GeoM.Translate(float64(sub.Bounds().Min.X), float64(sub.Bounds().Min.Y))
+			screen.DrawImage(sub, &op)
+		}
+		painted = true
+	}
+	return painted
+}
+
 // PaintPatch restores background pixels under each dirty widget and redraws it.
 // Returns true if at least one widget was repainted.
 func (s *Stage) PaintPatch(dst, bg *ebiten.Image) bool {
