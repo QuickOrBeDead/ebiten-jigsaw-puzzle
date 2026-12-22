@@ -11,36 +11,41 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
-// StepAutoPlay simulates dragging and dropping a piece for deterministic perf testing.
+// StepAutoPlay simulates dragging and snapping neighboring pieces for deterministic perf testing.
 func (g *GameScene) StepAutoPlay(tick int) {
 	if g.isPuzzleCompleted || g.puzzle == nil {
 		return
 	}
 	phase := tick % 90
-	cx, cy, ok := g.puzzle.FirstPieceCenter()
-	if !ok {
-		return
-	}
 	now := time.Now()
 	switch {
 	case phase == 0:
-		if g.puzzle.SetPieceBeingDragged(cx, cy) {
+		sx, sy, tx, ty, ok := g.puzzle.FindSnapMove()
+		if !ok {
+			g.autoPlayActive = false
+			return
+		}
+		g.autoPlayStartX, g.autoPlayStartY = sx, sy
+		g.autoPlayTargetX, g.autoPlayTargetY = tx, ty
+		g.autoPlayActive = g.puzzle.SetPieceBeingDragged(sx, sy)
+		if g.autoPlayActive {
 			g.frame.MarkDirty()
 		}
-		g.power.Update(now, cx, cy, true)
-	case phase > 0 && phase < 45:
-		angle := float64(phase) * 0.14
-		tx := cx + int(math.Cos(angle)*6)
-		ty := cy + int(math.Sin(angle)*6)
-		if g.puzzle.MoveDraggedPiece(tx, ty) {
+		g.power.Update(now, sx, sy, true)
+	case phase > 0 && phase < 45 && g.autoPlayActive:
+		t := float64(phase) / 44.0
+		mx := g.autoPlayStartX + int(float64(g.autoPlayTargetX-g.autoPlayStartX)*t)
+		my := g.autoPlayStartY + int(float64(g.autoPlayTargetY-g.autoPlayStartY)*t)
+		if g.puzzle.MoveDraggedPiece(mx, my) {
 			g.frame.MarkDirty()
 		}
-		g.power.Update(now, tx, ty, true)
-	case phase == 45:
-		if g.handlePieceDrop(cx, cy) {
+		g.power.Update(now, mx, my, true)
+	case phase == 45 && g.autoPlayActive:
+		g.autoPlayActive = false
+		if g.handlePieceDrop(g.autoPlayTargetX, g.autoPlayTargetY) {
 			g.frame.MarkDirty()
 		}
-		g.power.Update(now, cx, cy, true)
+		g.power.Update(now, g.autoPlayTargetX, g.autoPlayTargetY, true)
 	}
 }
 
@@ -57,7 +62,7 @@ func (g *GameScene) updateBoard(mx, my int, uiActive bool) bool {
 		}
 	}
 
-	if !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+	if !g.autoPlayActive && !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 		if g.handlePieceDrop(mx, my) {
 			hasInput = true
 			g.frame.MarkDirty()

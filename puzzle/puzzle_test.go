@@ -92,3 +92,27 @@ func TestFindClosestDivisorsNoPanic(t *testing.T) {
 		}
 	}
 }
+
+func TestFindSnapMoveSnapsAndMerges(t *testing.T) {
+	p1 := newTestPiece(1, 1, 50, common.HeaderHeight+50, [4]piece.PieceId{0, 2, 0, 0})
+	p2 := newTestPiece(2, 2, 320, common.HeaderHeight+240, [4]piece.PieceId{0, 0, 0, 1})
+
+	g1 := piece.NewPieceGroup(1, p1)
+	g2 := piece.NewPieceGroup(2, p2)
+	puz := NewPuzzle([]*piece.Piece{p1, p2}, []*piece.PieceGroup{g1, g2}, 1, 2)
+
+	sx, sy, tx, ty, ok := puz.FindSnapMove()
+	if !ok {
+		t.Fatal("expected FindSnapMove to succeed")
+	}
+
+	// Simulate drag from (sx, sy) to (tx, ty) without relying on hitMask by setting activeGroup directly.
+	puz.activeGroup = p2.GroupId
+	g2.BeginDrag(sx, sy)
+	puz.MoveDraggedPiece(tx, ty)
+	puz.HandleDraggedPieceSnapping(tx, ty)
+
+	if puz.GroupCount() != 1 || !puz.IsSolved() {
+		t.Fatalf("expected pieces to snap into 1 solved group, got GroupCount=%d", puz.GroupCount())
+	}
+}

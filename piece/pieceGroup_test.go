@@ -198,3 +198,28 @@ func TestPieceGroupCheckPieceMerge(t *testing.T) {
 		t.Fatalf("expected same-group neighbor link cleared, got p1=%v p2=%v", p1.Neighbors, p2.Neighbors)
 	}
 }
+
+func TestPieceGroupContainsAABBEarlyOut(t *testing.T) {
+	// Piece without hitMask: if AABB early-out works, out-of-bounds queries return false
+	// without dereferencing p.hitMask.
+	p := &Piece{
+		Pos: image.Point{X: 100, Y: 100},
+		Geo: &PieceGeometry{
+			BoxSize:   common.Size{W: 50, H: 50},
+			PieceSize: common.Size{W: 50, H: 50},
+		},
+	}
+	g := &PieceGroup{
+		Pieces:  []*Piece{p},
+		x:       100,
+		y:       100,
+		boundsX: 0,
+		boundsY: 0,
+		boundsW: 50,
+		boundsH: 50,
+	}
+
+	if g.Contains(50, 120) || g.Contains(150, 120) || g.Contains(120, 99) || g.Contains(120, 150) {
+		t.Fatal("expected out-of-AABB coordinates to return false via early-out")
+	}
+}

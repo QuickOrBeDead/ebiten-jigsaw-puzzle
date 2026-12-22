@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
+	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/edge"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/piece"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -205,6 +206,49 @@ func (puz *Puzzle) FindHintPair() (*piece.Piece, *piece.Piece, bool) {
 	return bestA, bestB, true
 }
 
+// FindSnapMove selects two neighboring pieces in different groups, brings the
+// smaller piece's group to the front, and returns drag start/target coordinates
+// that snap them together.
+func (puz *Puzzle) FindSnapMove() (startX, startY, targetX, targetY int, ok bool) {
+	a, b, found := puz.FindHintPair()
+	if !found {
+		return 0, 0, 0, 0, false
+	}
+
+	ax, ay := a.GetCenterBoxCoordinates()
+	bx, by := b.GetCenterBoxCoordinates()
+
+	var wantBX, wantBY int
+	matched := false
+	for ni, nid := range a.Neighbors {
+		if nid != b.Id {
+			continue
+		}
+		switch edge.Edge(ni) {
+		case edge.Top:
+			wantBX, wantBY = ax, ay-int(b.Geo.Size.H)
+		case edge.Right:
+			wantBX, wantBY = ax+int(a.Geo.Size.W), ay
+		case edge.Bottom:
+			wantBX, wantBY = ax, ay+int(a.Geo.Size.H)
+		case edge.Left:
+			wantBX, wantBY = ax-int(b.Geo.Size.W), ay
+		}
+		matched = true
+		break
+	}
+	if !matched {
+		return 0, 0, 0, 0, false
+	}
+
+	puz.BringGroupToFront(b.GroupId)
+	startX = bx + int(b.Geo.Size.W)/2
+	startY = by + int(b.Geo.Size.H)/2
+	targetX = startX + (wantBX - bx)
+	targetY = startY + (wantBY - by)
+	return startX, startY, targetX, targetY, true
+}
+
 // BringGroupToFront moves the specified group to the end of groupSlice so it
 // renders and hit-tests above all other groups.
 func (puz *Puzzle) BringGroupToFront(groupId piece.GroupId) {
@@ -271,6 +315,7 @@ func (puz *Puzzle) mergeGroups(sourceId, targetId piece.GroupId, translateX, tra
 	t.Pieces = append(t.Pieces, s.Pieces...)
 	s.Pieces = nil
 	s.DisposeShadow()
+	s.DisposeGroupImage()
 
 	puz.deleteGroup(sourceId)
 }

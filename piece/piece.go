@@ -68,7 +68,15 @@ func (p *Piece) GetNeighbor(e edge.Edge) PieceId {
 	return p.Neighbors[e]
 }
 
+// SetHitMask sets the alpha hit-test mask for the piece.
+func (p *Piece) SetHitMask(mask *image.Alpha) {
+	p.hitMask = mask
+}
+
 func (p *Piece) Contains(x, y int) bool {
+	if p.hitMask == nil {
+		return false
+	}
 	if x < p.Pos.X || x >= p.Pos.X+p.hitMask.Rect.Dx() ||
 		y < p.Pos.Y || y >= p.Pos.Y+p.hitMask.Rect.Dy() {
 		return false

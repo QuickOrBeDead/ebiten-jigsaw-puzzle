@@ -1,12 +1,15 @@
 package game
 
 import (
+	"image"
+	"image/color"
 	"testing"
 	"time"
 
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/common"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/piece"
 	"github.com/QuickOrBeDead/ebiten-jigsaw-puzzle/puzzle"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 func TestGameSceneCalculateFinalScoreAndMultipliers(t *testing.T) {
@@ -72,4 +75,62 @@ func TestGameSceneTimerAndCompletion(t *testing.T) {
 	if !g.isPuzzleCompleted || g.endTime != 1070 || g.getElapsedTime() != "01:10" {
 		t.Fatalf("unexpected completion state: completed=%v endTime=%d elapsed=%q", g.isPuzzleCompleted, g.endTime, g.getElapsedTime())
 	}
+}
+
+func TestStepAutoPlaySnapsPiecesAcrossUpdateTicks(t *testing.T) {
+	mask := image.NewAlpha(image.Rect(0, 0, 100, 100))
+	for y := 0; y < 100; y++ {
+		for x := 0; x < 100; x++ {
+			mask.SetAlpha(x, y, color.Alpha{A: 255})
+		}
+	}
+	var pth vector.Path
+	pth.MoveTo(0, 0)
+	pth.LineTo(100, 0)
+	pth.LineTo(100, 100)
+	pth.LineTo(0, 100)
+	pth.Close()
+
+	geo := &piece.PieceGeometry{
+		Path:      &pth,
+		Size:      common.Size{W: 100, H: 100},
+		BoxSize:   common.Size{W: 100, H: 100},
+		PieceSize: common.Size{W: 100, H: 100},
+	}
+
+	// Build pieces with HitMask via NewPiece-like fields: use FindSnapMove + Update + StepAutoPlay.
+	p1 := newAutoTestPiece(1, 1, 50, common.HeaderHeight+50, [4]piece.PieceId{0, 2, 0, 0}, geo, mask)
+	p2 := newAutoTestPiece(2, 2, 320, common.HeaderHeight+240, [4]piece.PieceId{0, 0, 0, 1}, geo, mask)
+	g1 := piece.NewPieceGroup(1, p1)
+	g2 := piece.NewPieceGroup(2, p2)
+	puz := puzzle.NewPuzzle([]*piece.Piece{p1, p2}, []*piece.PieceGroup{g1, g2}, 1, 2)
+
+	g := &GameScene{
+		gameImage: common.NewGameImage(),
+		puzzle:    puz,
+		frame:     common.NewCachedLayer(0, 0, common.ScreenWidth, common.ScreenHeight),
+		startTime: time.Now().Unix(),
+	}
+
+	for tick := 0; tick <= 45; tick++ {
+		// Simulate main loop: Update() runs updateBoard(), then StepAutoPlay(tick).
+		g.updateBoard(0, 0, false)
+		g.StepAutoPlay(tick)
+	}
+
+	if puz.GroupCount() != 1 || !puz.IsSolved() {
+		t.Fatalf("expected StepAutoPlay to snap pieces into 1 group across Update ticks, got GroupCount=%d", puz.GroupCount())
+	}
+}
+
+func newAutoTestPiece(id piece.PieceId, gid piece.GroupId, x, y int, neighbors [4]piece.PieceId, geo *piece.PieceGeometry, mask *image.Alpha) *piece.Piece {
+	p := &piece.Piece{
+		Id:        id,
+		GroupId:   gid,
+		Pos:       image.Point{X: x, Y: y},
+		Neighbors: neighbors,
+		Geo:       geo,
+	}
+	p.SetHitMask(mask)
+	return p
 }

@@ -56,6 +56,12 @@ type GameScene struct {
 	combo       int32
 	score       int32
 
+	autoPlayStartX  int
+	autoPlayStartY  int
+	autoPlayTargetX int
+	autoPlayTargetY int
+	autoPlayActive  bool
+
 	text *common.TextRenderer
 }
 

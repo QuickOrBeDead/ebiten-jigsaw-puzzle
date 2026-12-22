@@ -22,6 +22,9 @@ type PieceGroup struct {
 	x, y                       int
 	shadowImage                *ebiten.Image
 	shadowImageCacheValid      bool
+	groupImage                 *ebiten.Image
+	groupImageCacheValid       bool
+	groupDrawOpts              ebiten.DrawImageOptions
 	boundsX, boundsY           int
 	boundsW, boundsH           int
 	pieceBoundsW, pieceBoundsH int
@@ -60,6 +63,7 @@ func (pg *PieceGroup) MergePath(p *Piece) {
 	op.GeoM.Translate(float64(p.Pos.X-pg.x), float64(p.Pos.Y-pg.y))
 	pg.path.AddPath(p.Geo.Path, op)
 	pg.shadowImageCacheValid = false
+	pg.groupImageCacheValid = false
 }
 
 func (g *PieceGroup) bounds() (x, y, w, h, pieceW, pieceH int) {
@@ -116,9 +120,19 @@ func (g *PieceGroup) DisposeShadow() {
 	g.shadowImageCacheValid = false
 }
 
-// Dispose releases the group's shadow image and all piece images.
+// DisposeGroupImage releases the baked composite image for this group.
+func (g *PieceGroup) DisposeGroupImage() {
+	if g.groupImage != nil {
+		g.groupImage.Deallocate()
+		g.groupImage = nil
+	}
+	g.groupImageCacheValid = false
+}
+
+// Dispose releases the group's cached images and all piece images.
 func (g *PieceGroup) Dispose() {
 	g.DisposeShadow()
+	g.DisposeGroupImage()
 	for _, p := range g.Pieces {
 		if p != nil {
 			p.Dispose()
@@ -128,6 +142,13 @@ func (g *PieceGroup) Dispose() {
 }
 
 func (g *PieceGroup) Contains(mx, my int) bool {
+	if g.boundsW > 0 && g.boundsH > 0 {
+		left := g.x + g.boundsX
+		top := g.y + g.boundsY
+		if mx < left || mx >= left+g.boundsW || my < top || my >= top+g.boundsH {
+			return false
+		}
+	}
 	for _, p := range g.Pieces {
 		if p.Contains(mx, my) {
 			return true
@@ -229,9 +250,55 @@ func (g *PieceGroup) visualTransform() (ox, oy, scale float64) {
 	return ox, oy, scale
 }
 
+func (g *PieceGroup) cacheGroupImage() {
+	if g.groupImage != nil {
+		g.groupImage.Deallocate()
+		g.groupImage = nil
+	}
+	if len(g.Pieces) <= 1 || g.boundsW <= 0 || g.boundsH <= 0 {
+		g.groupImageCacheValid = true
+		return
+	}
+	for _, p := range g.Pieces {
+		if p.image == nil {
+			g.groupImageCacheValid = true
+			return
+		}
+	}
+
+	g.groupImage = ebiten.NewImage(g.boundsW, g.boundsH)
+	originX := g.x + g.boundsX
+	originY := g.y + g.boundsY
+	var op ebiten.DrawImageOptions
+	for _, p := range g.Pieces {
+		op.GeoM.Reset()
+		op.GeoM.Translate(float64(p.Pos.X-originX), float64(p.Pos.Y-originY))
+		g.groupImage.DrawImage(p.image, &op)
+	}
+	g.groupImageCacheValid = true
+}
+
 func (g *PieceGroup) Draw(screen *ebiten.Image) {
 	ox, oy, scale := g.visualTransform()
-	if ox == 0 && oy == 0 && scale == 1 {
+	if len(g.Pieces) > 1 && !g.groupImageCacheValid {
+		g.cacheGroupImage()
+	}
+
+	if len(g.Pieces) > 1 && g.groupImage != nil {
+		g.groupDrawOpts.GeoM.Reset()
+		gx := float64(g.x + g.boundsX)
+		gy := float64(g.y + g.boundsY)
+		if ox == 0 && oy == 0 && scale == 1 {
+			g.groupDrawOpts.GeoM.Translate(gx, gy)
+		} else {
+			cx := gx + float64(g.boundsW)/2
+			cy := gy + float64(g.boundsH)/2
+			g.groupDrawOpts.GeoM.Translate(gx+ox-cx, gy+oy-cy)
+			g.groupDrawOpts.GeoM.Scale(scale, scale)
+			g.groupDrawOpts.GeoM.Translate(cx, cy)
+		}
+		screen.DrawImage(g.groupImage, &g.groupDrawOpts)
+	} else if ox == 0 && oy == 0 && scale == 1 {
 		for _, p := range g.Pieces {
 			p.Draw(screen)
 		}
